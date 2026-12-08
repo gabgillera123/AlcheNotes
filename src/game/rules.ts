@@ -153,7 +153,7 @@ export const POTION_RECIPES: PotionRecipe[] = [
 export const CUSTOMER_QUEUE: CustomerOrder[] = [
   {
     id: 'cust_ignis',
-    customerName: 'Ignis the Apprentice',
+    customerName: 'Gab the Apprentice',
     customerTitle: 'Stressed Wizard Student',
     ailmentState: 'flaming_hair',
     dialogue: 'Please, I need a Cooling Elixir before my presentation! My hair literally caught fire while cramming!',
@@ -163,7 +163,7 @@ export const CUSTOMER_QUEUE: CustomerOrder[] = [
   },
   {
     id: 'cust_croaks',
-    customerName: 'Sir Reginald',
+    customerName: 'Sir Ulyxis',
     customerTitle: 'Cursed Royal Knight',
     ailmentState: 'frog_voice',
     dialogue: 'RIBBIT! I mean—pardon me! A bog witch hexed my voice into a frog croak. Please brew a Croak-Cure Tonic!',
@@ -173,7 +173,7 @@ export const CUSTOMER_QUEUE: CustomerOrder[] = [
   },
   {
     id: 'cust_lyra',
-    customerName: 'Lyra Starweaver',
+    customerName: 'Natalie Starweaver',
     customerTitle: 'Sleepy Guild Astronomer',
     ailmentState: 'starry_drowsy',
     dialogue: 'Yaaawn... The comet passes at midnight and my eyelids feel like lead. I need a Starlight Focus Elixir!',
@@ -183,7 +183,7 @@ export const CUSTOMER_QUEUE: CustomerOrder[] = [
   },
   {
     id: 'cust_ember',
-    customerName: 'Keeper Vaelen',
+    customerName: 'Keeper Khugo',
     customerTitle: 'Drake Sanctuary Warden',
     ailmentState: 'drake_sneeze',
     dialogue: 'The hatchlings have the hiccups and keep singeing my beard! Could you brew an Emberward Brew?',

@@ -547,9 +547,9 @@ export default function App() {
       {gameState !== 'title' && (
         <div className="relative mx-auto flex min-h-screen max-w-[1440px] flex-col justify-between">
           {/* Top World-Matched HUD Strip */}
-          <div className="z-20 flex flex-wrap items-center justify-between gap-4 border-b-4 border-[#181020] bg-[#27153d] px-5 py-2.5 text-white">
+          <div className="z-20 flex flex-nowrap items-center justify-between gap-3 overflow-x-auto overflow-y-hidden border-b-4 border-[#181020] bg-[#27153d] px-3 py-2 text-white">
             {/* Left Cluster: Vitality Pips, Gold Coins, Shift Progress */}
-            <div className="flex flex-wrap items-center gap-6">
+            <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
               {/* Discrete Vitality Pips */}
               <div className="flex items-center gap-2" aria-label={`Vitality ${vitality} of ${maxVitality}`}>
                 <span className="font-pixel text-[11px] text-purple-300">VITALITY</span>
@@ -599,7 +599,7 @@ export default function App() {
               </div>
 
               {/* Active Reviewer Subject & Spaced Repetition Count */}
-              <div className="hidden lg:flex items-center gap-2 text-xs text-purple-200">
+              <div className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-xs text-purple-200 lg:flex">
                 <span>Spellbook: <strong>{activeSubject}</strong> ({questions.length} cards)</span>
                 {questions.some((q) => q.needsPractice) && (
                   <span className="font-pixel text-[10px] text-[#fca5a5]">
@@ -610,7 +610,7 @@ export default function App() {
             </div>
 
             {/* Right Cluster: Upgrades & Utility Controls */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
               <button
                 type="button"
                 onClick={(e) => {
@@ -618,7 +618,7 @@ export default function App() {
                   sound.playClick();
                   setJavaModalOpen(true);
                 }}
-                className="pixel-btn pixel-box-sm bg-[#0284c7] px-3 py-1 font-pixel text-xs font-bold text-white hover:bg-[#0369a1] whitespace-nowrap shrink-0"
+                className="pixel-btn pixel-box-sm shrink-0 whitespace-nowrap bg-[#0284c7] px-2 py-1 font-pixel text-[10px] font-bold text-white hover:bg-[#0369a1]"
               >
                 Java OOP Code (.java)
               </button>
@@ -630,7 +630,7 @@ export default function App() {
                   sound.playClick();
                   setUpgradesOpen(true);
                 }}
-                className="pixel-btn pixel-box-sm bg-[#f59e0b] px-3 py-1 font-pixel text-xs font-bold text-[#181020] hover:bg-[#fbbf24] whitespace-nowrap shrink-0"
+                className="pixel-btn pixel-box-sm shrink-0 whitespace-nowrap bg-[#f59e0b] px-2 py-1 font-pixel text-[10px] font-bold text-[#181020] hover:bg-[#fbbf24]"
               >
                 Shop Upgrades ({ownedUpgrades.length}/4)
               </button>
@@ -643,7 +643,7 @@ export default function App() {
                   sound.muted = !sound.muted;
                   setIsMuted(sound.muted);
                 }}
-                className="pixel-btn pixel-box-sm bg-[#4c1d95] px-2.5 py-1 font-pixel text-xs text-white hover:bg-[#5b21b6]"
+                className="pixel-btn pixel-box-sm shrink-0 bg-[#4c1d95] px-2 py-1 font-pixel text-[10px] text-white hover:bg-[#5b21b6]"
                 aria-label={isMuted ? 'Unmute Audio' : 'Mute Audio'}
                 title="Mute [M]"
               >
@@ -658,7 +658,7 @@ export default function App() {
                   sound.playClick();
                   setGameState('paused');
                 }}
-                className="pixel-btn pixel-box-sm bg-[#4c1d95] px-2.5 py-1 font-pixel text-xs text-white hover:bg-[#5b21b6]"
+                className="pixel-btn pixel-box-sm shrink-0 bg-[#4c1d95] px-2 py-1 font-pixel text-[10px] text-white hover:bg-[#5b21b6]"
                 aria-label="Pause Game"
                 title="Pause [P]"
               >
@@ -672,7 +672,7 @@ export default function App() {
                   e.currentTarget.blur();
                   startNewGame();
                 }}
-                className="pixel-btn pixel-box-sm bg-[#4c1d95] px-2.5 py-1 font-pixel text-xs text-white hover:bg-[#5b21b6]"
+                className="pixel-btn pixel-box-sm shrink-0 bg-[#4c1d95] px-2 py-1 font-pixel text-[10px] text-white hover:bg-[#5b21b6]"
                 aria-label="Restart Shift"
                 title="Restart [R]"
               >
@@ -685,35 +685,16 @@ export default function App() {
               MAIN SHOP INTERIOR SCENE (Matches Reference Image Layout!)
           =================================================================== */}
           <div className="relative flex flex-1 flex-col justify-between overflow-hidden">
-            {/* Pixel Brick Wall Backdrop (Purple & Warm Coral/Peach horizontal bands) */}
+            {/* User-supplied pixel forest backdrop */}
             <div
               className="absolute inset-0 z-0"
               style={{
-                backgroundColor: '#7e3af2',
-                backgroundImage: `
-                  linear-gradient(to bottom,
-                    rgba(109, 40, 217, 0.92) 0%,
-                    rgba(124, 58, 237, 0.9) 24%,
-                    rgba(251, 146, 60, 0.85) 24%,
-                    rgba(251, 113, 133, 0.85) 54%,
-                    rgba(124, 58, 237, 0.92) 54%,
-                    rgba(91, 33, 182, 0.96) 100%
-                  ),
-                  repeating-linear-gradient(
-                    0deg,
-                    transparent,
-                    transparent 20px,
-                    #3b0764 20px,
-                    #3b0764 24px
-                  ),
-                  repeating-linear-gradient(
-                    90deg,
-                    transparent,
-                    transparent 44px,
-                    #3b0764 44px,
-                    #3b0764 48px
-                  )
-                `,
+                backgroundColor: '#1e293b',
+                backgroundImage:
+                  'linear-gradient(180deg, rgba(24, 16, 32, 0.12), rgba(24, 16, 32, 0.04) 48%, rgba(24, 16, 32, 0.3)), url(/assets/alchemy-room-background.jpeg)',
+                backgroundPosition: 'center, center 58%',
+                backgroundSize: 'cover, cover',
+                backgroundRepeat: 'no-repeat, no-repeat',
               }}
             />
 
@@ -738,52 +719,32 @@ export default function App() {
                 </button>
 
                 {/* Sunny Shop Window with Golden Pixel Curtains (Matches reference!) */}
-                <div className="my-4 self-center lg:self-start lg:ml-6">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      sound.playClick();
-                      setGatherTargetIng(missingForCurrentOrder[0] || 'ice_berry');
-                      setGatherOpen(true);
-                    }}
-                    className="group relative block focus:outline-none"
-                    title="Visit Greenhouse & Monster Den"
-                  >
-                    <div className="pixel-box relative h-52 w-64 overflow-hidden bg-[#38bdf8] border-4 border-white">
-                      {/* Sky & Fluffy Clouds */}
-                      <div className="absolute top-4 left-6 h-5 w-14 bg-white opacity-90" />
-                      <div className="absolute top-8 right-6 h-6 w-16 bg-white opacity-90" />
-                      {/* Diagonal Glass Panes Reflection */}
-                      <div
-                        className="absolute inset-0 opacity-25"
-                        style={{
-                          backgroundImage:
-                            'repeating-linear-gradient(-45deg, transparent, transparent 14px, #ffffff 14px, #ffffff 20px)',
-                        }}
-                      />
-                      {/* Rolling Green Hills Outside */}
-                      <div className="absolute bottom-0 left-0 right-0 h-16 bg-[#22c55e] border-t-4 border-[#15803d]" />
-                      <div className="absolute bottom-0 right-0 h-20 w-36 rounded-tl-full bg-[#16a34a]" />
-                      {/* Center White Window Frame Crossbar */}
-                      <div className="absolute inset-y-0 left-1/2 w-2.5 -translate-x-1/2 bg-white" />
-                      <div className="absolute inset-x-0 bottom-0 h-3 bg-[#78350f]" />
-
-                      {/* Hover prompt */}
-                      <span className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-[#181020]/85 px-2 py-0.5 font-pixel text-[10px] text-[#bef264] opacity-0 transition-opacity group-hover:opacity-100 whitespace-nowrap">
-                        Go to Greenhouse →
-                      </span>
-                    </div>
-
-                    {/* Left & Right Golden-Yellow Pixel Curtains */}
-                    <div className="pointer-events-none absolute -top-2 -left-5 h-56 w-10 border-4 border-[#181020] bg-[#facc15]">
-                      <div className="h-full w-3 bg-[#eab308]" />
-                      <div className="absolute top-1/2 left-0 right-0 h-3 bg-[#b45309]" />
-                    </div>
-                    <div className="pointer-events-none absolute -top-2 -right-5 h-56 w-10 border-4 border-[#181020] bg-[#facc15]">
-                      <div className="h-full w-3 bg-[#eab308]" />
-                      <div className="absolute top-1/2 left-0 right-0 h-3 bg-[#b45309]" />
-                    </div>
-                  </button>
+                <div className="flex w-full flex-col lg:flex-1 lg:justify-center">
+                  <div className="my-4 self-center lg:my-0 lg:self-start lg:ml-32">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.playClick();
+                        setGatherTargetIng(missingForCurrentOrder[0] || 'ice_berry');
+                        setGatherOpen(true);
+                      }}
+                      className="group relative block focus:outline-none"
+                      title="Visit Greenhouse & Monster Den"
+                    >
+                      <div className="pixel-box relative h-44 w-72 overflow-hidden bg-[#181020]">
+                        <img
+                          src="/assets/shop-window.jpeg"
+                          alt=""
+                          draggable={false}
+                          className="h-full w-full object-cover [image-rendering:pixelated]"
+                        />
+                        {/* Hover prompt */}
+                        <span className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#181020]/85 px-2 py-0.5 font-pixel text-[10px] text-[#bef264] opacity-0 transition-opacity group-hover:opacity-100">
+                          Go to Greenhouse →
+                        </span>
+                      </div>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Equipped Hint Owl Familiar Perch if Purchased */}
@@ -799,7 +760,7 @@ export default function App() {
               <div className="flex flex-col items-center justify-end lg:col-span-4">
                 <div className="relative flex flex-col items-center">
                   {/* Arched Wooden Shop Door Behind Customer (Matches Reference Image!) */}
-                  <div className="relative flex h-64 w-44 flex-col justify-between rounded-t-full border-8 border-[#181020] bg-[#7c4a2d] pt-10 shadow-inner">
+                  <div className="relative flex h-72 w-52 flex-col justify-between rounded-t-full border-8 border-[#181020] bg-[#75452f] pt-10 shadow-[0_8px_0_rgba(24,16,32,0.35),inset_0_0_0_4px_#b77a4b,inset_0_0_24px_rgba(24,16,32,0.55)] sm:h-80 sm:w-56">
                     {/* Vertical Wood Plank Lines */}
                     <div
                       className="absolute inset-0 opacity-30"
@@ -808,10 +769,18 @@ export default function App() {
                           'repeating-linear-gradient(90deg, transparent, transparent 18px, #3e2723 18px, #3e2723 21px)',
                       }}
                     />
+                    <div className="pointer-events-none absolute inset-x-4 inset-y-3 rounded-t-full border-2 border-[#d49a5b]/70" />
+                    <div className="pointer-events-none absolute left-1/2 top-7 z-10 flex h-9 w-9 -translate-x-1/2 items-center justify-center border-4 border-[#181020] bg-[#a66a3e] shadow-[inset_0_0_0_2px_#d49a5b]">
+                      <svg viewBox="0 0 16 16" className="h-5 w-5" shapeRendering="crispEdges" aria-hidden="true">
+                        <path d="M7 1h2v5h5v2H9v5H7V8H2V6h5z" fill="#fde68a" />
+                      </svg>
+                    </div>
+                    <div className="pointer-events-none absolute left-2 top-20 z-10 h-7 w-2 border-2 border-[#181020] bg-[#94a3b8]" />
+                    <div className="pointer-events-none absolute right-2 top-20 z-10 h-7 w-2 border-2 border-[#181020] bg-[#94a3b8]" />
                     {/* Horizontal Iron Door Bands */}
-                    <div className="relative z-10 h-5 w-full border-y-2 border-[#181020] bg-[#94a3b8]" />
-                    <div className="relative z-10 mb-8 flex h-5 w-full items-center justify-end border-y-2 border-[#181020] bg-[#94a3b8] pr-3">
-                      <div className="h-4 w-5 bg-[#f59e0b] border border-[#181020]" />
+                    <div className="relative z-10 h-5 w-full border-y-2 border-[#181020] bg-gradient-to-b from-[#cbd5e1] via-[#94a3b8] to-[#64748b]" />
+                    <div className="relative z-10 mb-8 flex h-5 w-full items-center justify-end border-y-2 border-[#181020] bg-gradient-to-b from-[#cbd5e1] via-[#94a3b8] to-[#64748b] pr-3">
+                      <div className="h-4 w-5 border-2 border-[#181020] bg-[#fbbf24] shadow-[inset_-2px_-2px_0_#b45309]" />
                     </div>
 
                     {/* Quirky Customer Standing at the Shop Counter */}
@@ -829,7 +798,7 @@ export default function App() {
                       <CustomerSprite
                         ailmentState={currentCustomer.ailmentState}
                         cured={customerCured}
-                        className="h-40 w-40"
+                        className="h-52 w-48 drop-shadow-[0_4px_0_rgba(24,16,32,0.5)] sm:h-60 sm:w-56"
                       />
                     </div>
                   </div>
@@ -1028,7 +997,7 @@ export default function App() {
                           isGolden={hasGoldenCauldron}
                           isBubblingFast={readyToBrewCurrentOrder}
                           ingredientCount={totalCauldronItems}
-                          className="h-44 w-44 transition-transform group-hover:scale-105"
+                          className="h-48 w-48 transition-transform group-hover:scale-105 sm:h-52 sm:w-52"
                         />
                       </button>
                     </div>
