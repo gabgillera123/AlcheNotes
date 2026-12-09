@@ -17,27 +17,10 @@ import java.text.AttributedString;
 import java.util.*;
 import java.util.List;
 
-/**
- * ============================================================================
- * ALCHENOTES — Java Swing & OOP Edition (Jinxed-style UI)
- * ============================================================================
- * How to compile & run in terminal or any IDE (IntelliJ, Eclipse, NetBeans, VS Code):
- *   javac QuizAlchemist.java
- *   java QuizAlchemist
- *
- * OOP Concepts Demonstrated for Exam / Presentation Defense:
- * 1. ABSTRACTION:   `abstract class ShopEntity` defines base identity and abstract `describeRole()`.
- * 2. INTERFACE:     `interface StudyEvaluator` and `interface Brewable` define behavioral contracts.
- * 3. ENCAPSULATION: `Flashcard`, `InventoryManager`, and `PlayerStats` keep state `private` with controlled mutators.
- * 4. INHERITANCE:   `CustomerOrder` and `ShopUpgrade` extend `ShopEntity`.
- * 5. POLYMORPHISM:  Upgrades override `applyUpgrade(PlayerStats stats)` dynamically at runtime.
- * ============================================================================
- */
+
 public class QuizAlchemist extends JFrame {
 
-    // ========================================================================
-    // 1. INTERFACES (Contracts of Behavior)
-    // ========================================================================
+   
     public interface StudyEvaluator {
         Flashcard pickNextCard(String lastQuestionId);
         void recordOutcome(String questionId, boolean isCorrect);
@@ -48,9 +31,6 @@ public class QuizAlchemist extends JFrame {
         int calculatePayout(int stars, boolean hasGoldenCauldron);
     }
 
-    // ========================================================================
-    // 2. ABSTRACT CLASS (Shared State + Abstract Method)
-    // ========================================================================
     public static abstract class ShopEntity {
         private final String id;
         private final String name;
@@ -66,9 +46,7 @@ public class QuizAlchemist extends JFrame {
         public abstract String describeRole();
     }
 
-    // ========================================================================
-    // 3. ENUMS & ENCAPSULATED DOMAIN MODELS
-    // ========================================================================
+    
     public enum IngredientType {
         ICE_BERRY("Ice Berry", "Greenhouse", new Color(225, 29, 72)),
         MOONWATER("Moonwater Vial", "Mystic Spring", new Color(147, 51, 234)),
@@ -91,9 +69,7 @@ public class QuizAlchemist extends JFrame {
         public Color getColor() { return color; }
     }
 
-    /**
-     * Encapsulated Study Flashcard with Adaptive Spaced Repetition telemetry.
-     */
+ 
     public static class Flashcard {
         private final String id;
         private final String subject;
@@ -152,9 +128,7 @@ public class QuizAlchemist extends JFrame {
         public boolean isNeedsPractice() { return needsPractice; }
     }
 
-    /**
-     * PotionRecipe implements Brewable and extends ShopEntity.
-     */
+   
     public static class PotionRecipe extends ShopEntity implements Brewable {
         private final String description;
         private final Map<IngredientType, Integer> requiredIngredients;
@@ -198,9 +172,7 @@ public class QuizAlchemist extends JFrame {
         public int getBaseGold() { return baseGold; }
     }
 
-    /**
-     * CustomerOrder extends ShopEntity (Inheritance).
-     */
+    
     public static class CustomerOrder extends ShopEntity {
         private final String title;
         private final String dialogue;
@@ -230,9 +202,7 @@ public class QuizAlchemist extends JFrame {
         public String getAilmentType() { return ailmentType; }
     }
 
-    /**
-     * Polymorphic ShopUpgrade hierarchy.
-     */
+    
     public static abstract class ShopUpgrade extends ShopEntity {
         private final int cost;
         private final String description;
@@ -252,9 +222,7 @@ public class QuizAlchemist extends JFrame {
         public abstract void applyUpgrade(QuizAlchemist game);
     }
 
-    // ========================================================================
-    // 4. SPELLBOOK DECK MANAGER (Implements StudyEvaluator)
-    // ========================================================================
+   
     public static class SpellbookDeck implements StudyEvaluator {
         private String subjectName = "Java & OOP Exam Reviewer";
         private final List<Flashcard> cards = new ArrayList<>();
@@ -376,10 +344,7 @@ public class QuizAlchemist extends JFrame {
         public String getSubjectName() { return subjectName; }
     }
 
-    // ========================================================================
-    // 5. JINXED-STYLE THEME, POTION TIERS & ART (everything is drawn with Java2D)
-    // ========================================================================
-    /** Potion rarity tiers, named after the brews on jinxed.party. */
+
     public enum Tier {
         MURKY("Murky", new Color(0x8a9a5b)),
         BUBBLY("Bubbly", new Color(0x4cc9f0)),
@@ -537,7 +502,6 @@ public class QuizAlchemist extends JFrame {
             g.fill(p);
         }
 
-        /** Black cat sitting with its feet at (cx, baseY). */
         static void cat(Graphics2D g, double cx, double baseY, double s, double t) {
             AffineTransform old = g.getTransform();
             g.translate(cx, baseY);
@@ -727,9 +691,6 @@ public class QuizAlchemist extends JFrame {
         }
     }
 
-    // ========================================================================
-    // 6. REUSABLE WIDGETS
-    // ========================================================================
     static class PillButton extends JButton {
         private Color base, fg;
         private boolean hover, down;
@@ -1064,9 +1025,6 @@ public class QuizAlchemist extends JFrame {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
-    // ========================================================================
-    // 7. GAME STATE
-    // ========================================================================
     private final SpellbookDeck spellbook = new SpellbookDeck();
     private final Map<IngredientType, Integer> inventory = new EnumMap<>(IngredientType.class);
     private final Map<IngredientType, Integer> cauldron = new EnumMap<>(IngredientType.class);
@@ -1209,9 +1167,6 @@ public class QuizAlchemist extends JFrame {
         return null;
     }
 
-    // ========================================================================
-    // 8. SCREENS
-    // ========================================================================
     private JPanel buildGameScreen() {
         JPanel screen = new JPanel(new BorderLayout());
         screen.setBackground(Theme.BG);
@@ -1571,9 +1526,6 @@ public class QuizAlchemist extends JFrame {
         }
     }
 
-    // ========================================================================
-    // 9. STUDY ROUND (Jinxed-style prompt + countdown + answer cards)
-    // ========================================================================
     private final class QuestionPanel extends JPanel {
         private final javax.swing.Timer clock;
         private double remaining = 21.0;
@@ -1835,9 +1787,6 @@ public class QuizAlchemist extends JFrame {
         }
     }
 
-    // ========================================================================
-    // 10. DIALOGS (Spellbook, Upgrades, How to play)
-    // ========================================================================
     private JDialog darkDialog(String title, int w, int h) {
         JDialog d = new JDialog(this, title, true);
         d.setSize(w, h);
