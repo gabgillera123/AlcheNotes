@@ -445,7 +445,7 @@ export default function App() {
           </div>
 
           {/* Centerpiece Emblem & Start Lockup */}
-          <div className="my-auto flex max-w-2xl flex-col items-center text-center">
+          <div className="my-auto flex w-full max-w-2xl flex-col items-center text-center">
             {/* Custom Inline SVG Crest Lockup */}
             <div className="mb-4 flex items-center justify-center gap-6">
               <SpellbookSprite className="h-20 w-20" />
@@ -503,12 +503,12 @@ export default function App() {
             </div>
 
             {/* Primary Start CTA (<3 menu actions) */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+            <div className="mt-8 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <button
                 type="button"
                 data-start="true"
                 onClick={startNewGame}
-                className="pixel-btn pixel-box bg-[#a3e635] px-8 py-4 font-pixel text-lg font-bold text-[#181020] hover:bg-[#bef264]"
+                className="pixel-btn pixel-box h-16 w-full bg-[#a3e635] px-2 font-pixel text-xs font-bold text-[#181020] hover:bg-[#bef264] sm:text-sm"
               >
                 OPEN POTION SHOP
               </button>
@@ -519,7 +519,7 @@ export default function App() {
                   setSpellbookTab('import');
                   setSpellbookOpen(true);
                 }}
-                className="pixel-btn pixel-box bg-[#7c3aed] px-5 py-4 font-pixel text-sm text-white hover:bg-[#6d28d9]"
+                className="pixel-btn pixel-box h-16 w-full bg-[#7c3aed] px-2 font-pixel text-xs text-white hover:bg-[#6d28d9] sm:text-sm"
               >
                 UPLOAD / EDIT REVIEWER
               </button>
@@ -529,7 +529,7 @@ export default function App() {
                   sound.playClick();
                   setJavaModalOpen(true);
                 }}
-                className="pixel-btn pixel-box bg-[#0284c7] px-5 py-4 font-pixel text-sm text-white hover:bg-[#0369a1]"
+                className="pixel-btn pixel-box h-16 w-full bg-[#0284c7] px-2 font-pixel text-xs text-white hover:bg-[#0369a1] sm:text-sm"
               >
                 JAVA OOP SOURCE (.JAVA)
               </button>
