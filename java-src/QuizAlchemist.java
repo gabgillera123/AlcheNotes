@@ -1,6 +1,7 @@
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.font.FontRenderContext;
@@ -9,6 +10,7 @@ import java.awt.font.TextAttribute;
 import java.awt.font.TextLayout;
 import java.awt.geom.*;
 import java.io.*;
+import java.awt.image.BufferedImage;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.AttributedString;
@@ -17,7 +19,7 @@ import java.util.List;
 
 /**
  * ============================================================================
- * QUIZ ALCHEMIST — Java Swing & OOP Edition (Jinxed-style UI)
+ * ALCHENOTES — Java Swing & OOP Edition (Jinxed-style UI)
  * ============================================================================
  * How to compile & run in terminal or any IDE (IntelliJ, Eclipse, NetBeans, VS Code):
  *   javac QuizAlchemist.java
@@ -925,7 +927,7 @@ public class QuizAlchemist extends JFrame {
         @Override protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             Theme.aa(g);
-            Art.wordmark(g, "QUIZALCHEMIST", 24f, getWidth() / 2.0, getHeight() * 0.72);
+            Art.wordmark(g, "ALCHENOTES", 24f, getWidth() / 2.0, getHeight() * 0.72);
             g.dispose();
         }
     }
@@ -1094,6 +1096,7 @@ public class QuizAlchemist extends JFrame {
     private final JPanel questionHost = new JPanel(new BorderLayout());
     private final StagePanel stage = new StagePanel();
     private final TitlePanel titleScreen = new TitlePanel();
+    private BufferedImage titleBackground;
     private final JPanel orderPanel = new JPanel();
     private final Chip goldChip = new Chip(Chip.Glyph.COIN, "50 G", Theme.GOLD);
     private final Chip heartChip = new Chip(Chip.Glyph.HEART, "3/3", Theme.RED);
@@ -1102,7 +1105,16 @@ public class QuizAlchemist extends JFrame {
     private QuestionPanel currentQuestion;
 
     public QuizAlchemist() {
-        super("QuizAlchemist");
+        super("AlcheNotes");
+        try {
+            titleBackground = ImageIO.read(new File("public/assets/intro-gradient.png"));
+            if (titleBackground == null) {
+                throw new IOException("Unsupported title background image format.");
+            }
+        } catch (IOException ex) {
+            System.err.println("Could not load public/assets/intro-gradient.png:");
+            ex.printStackTrace();
+        }
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1180, 780);
         setMinimumSize(new Dimension(1020, 700));
@@ -1524,9 +1536,18 @@ public class QuizAlchemist extends JFrame {
             Graphics2D g = (Graphics2D) g0.create();
             Theme.aa(g);
             int w = getWidth(), h = getHeight();
-            Art.sky(g, w, h, phase);
+            if (titleBackground == null) {
+                Art.sky(g, w, h, phase);
+            } else {
+                double scale = Math.max((double) w / titleBackground.getWidth(),
+                                        (double) h / titleBackground.getHeight());
+                int bgWidth = (int) Math.ceil(titleBackground.getWidth() * scale);
+                int bgHeight = (int) Math.ceil(titleBackground.getHeight() * scale);
+                g.drawImage(titleBackground, (w - bgWidth) / 2, (h - bgHeight) / 2,
+                            bgWidth, bgHeight, null);
+            }
             float size = (float) Math.max(40, Math.min(92, w / 10.5));
-            Art.wordmark(g, "QUIZALCHEMIST", size, w / 2.0, h * 0.20);
+            Art.wordmark(g, "ALCHENOTES", size, w / 2.0, h * 0.20);
             g.setFont(Theme.font(Font.BOLD, 19f));
             g.setColor(Theme.TEXT);
             String tag = "The study game where every right answer is brewed into a potion";

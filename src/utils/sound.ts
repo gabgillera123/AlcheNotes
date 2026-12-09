@@ -1,4 +1,4 @@
-// Web Audio API procedural sound effects for QuizAlchemist
+// Web Audio API procedural sound effects for AlcheNotes
 
 class SoundEngine {
   private ctx: AudioContext | null = null;

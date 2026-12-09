@@ -39,5 +39,8 @@ javac -d build/java java-src/QuizAlchemist.java
 java -cp build/java QuizAlchemist
 ```
 
+The Java title screen loads its background from
+`public/assets/intro-gradient.png`, so run the game from the repository root.
+
 The Java game has no third-party dependencies. Its study-card importer accepts
 text or CSV files; you can also enter questions in the game.

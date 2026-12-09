@@ -432,8 +432,11 @@ export default function App() {
         <section
           className="relative z-40 flex min-h-screen w-full flex-col items-center justify-between px-6 py-10 text-white"
           style={{
-            background:
-              'radial-gradient(circle at 50% 28%, #4c1d95 0%, #2e1065 48%, #140924 100%)',
+            backgroundImage:
+              'linear-gradient(rgba(24, 16, 32, 0.12), rgba(24, 16, 32, 0.12)), url(/assets/intro-gradient.png)',
+            backgroundPosition: 'center',
+            backgroundSize: 'cover',
+            backgroundRepeat: 'no-repeat',
           }}
         >
           {/* Top Quiet Context Line */}
@@ -454,7 +457,7 @@ export default function App() {
               viewBox="0 0 540 84"
               className="w-full max-w-xl"
               role="img"
-              aria-label="QuizAlchemist"
+              aria-label="AlcheNotes"
             >
               <rect x="6" y="6" width="528" height="72" fill="#181020" />
               <rect x="10" y="10" width="520" height="64" fill="#5b21b6" />
@@ -468,7 +471,7 @@ export default function App() {
                 fontSize="36"
                 fontWeight="bold"
               >
-                QUIZ ALCHEMIST
+                ALCHENOTES
               </text>
             </svg>
 
