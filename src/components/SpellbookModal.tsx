@@ -22,6 +22,7 @@ interface SpellbookModalProps {
   activeSubject: string;
   onSelectPresetDeck: (deckKey: string) => void;
   onAddQuestion: (q: StudyQuestion) => void;
+  onDeleteQuestion: (id: string) => void;
   onImportQuestions: (newQuestions: StudyQuestion[], subjectName: string) => void;
   onQuickLoadCauldron: (recipe: PotionRecipe) => void;
   onOpenGatherForIngredient: (ingId: IngredientId) => void;
@@ -37,6 +38,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
   activeSubject,
   onSelectPresetDeck,
   onAddQuestion,
+  onDeleteQuestion,
   onImportQuestions,
   onQuickLoadCauldron,
   onOpenGatherForIngredient,
@@ -508,7 +510,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
                           <strong>Answer:</strong> {q.correctAnswer}
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-3 text-xs font-mono-tabular">
+                      <div className="flex shrink-0 flex-wrap items-center gap-3 text-xs font-mono-tabular">
                         {q.needsPractice && (
                           <span className="font-pixel text-[10px] font-bold text-[#dc2626]">
                             NEEDS PRACTICE (PRIORITY)
@@ -517,6 +519,21 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
                         <span className="text-[#4a3f5c]">
                           Streak: <strong>{q.masteryStreak}</strong> · Missed: <strong>{q.wrongCount}</strong>
                         </span>
+                        <button
+                          type="button"
+                          // The game needs at least one card to ask
+                          disabled={questions.length === 1}
+                          onClick={() => {
+                            if (window.confirm(`Delete this card?\n\n${q.question}`)) {
+                              sound.playClick();
+                              onDeleteQuestion(q.id);
+                            }
+                          }}
+                          className="pixel-btn pixel-box-sm bg-[#ef4444] px-2 py-1 font-pixel text-[10px] text-white hover:bg-[#dc2626] disabled:opacity-40"
+                          aria-label={`Delete card ${index + 1}`}
+                        >
+                          Delete
+                        </button>
                       </div>
                     </div>
                   ))}

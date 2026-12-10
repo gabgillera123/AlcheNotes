@@ -98,3 +98,13 @@ test('two missed cards do not crowd out the rest of the deck', () => {
   for (let n = 0; n < 6; n++) recent.push(pickNextQuestion(deck, recent).id);
   assert.ok(new Set(recent).size >= 3);
 });
+
+test('wrong choices vary between imported cards', () => {
+  const text = Array.from({ length: 12 }, (_, i) => `Question ${i}? | answer${i}`).join('\n');
+  const cards = parseReviewerText(text);
+  const wrongSets = new Set(
+    cards.map((c) => c.options.filter((o) => o !== c.correctAnswer).sort().join())
+  );
+  assert.ok(wrongSets.size > 3);
+  for (const c of cards) assert.equal(new Set(c.options).size, 4);
+});

@@ -217,6 +217,11 @@ export default function App() {
     setShopNotice(`Added new flashcard to "${activeSubject}" Spellbook!`);
   };
 
+  const handleDeleteQuestion = (id: string) => {
+    setQuestions((prev) => (prev.length > 1 ? prev.filter((q) => q.id !== id) : prev));
+    setShopNotice('Removed 1 flashcard from your Spellbook.');
+  };
+
   const handleImportQuestions = (newQs: StudyQuestion[], subjectName: string) => {
     setActiveSubject(subjectName);
     setQuestions(newQs);
@@ -1213,6 +1218,7 @@ export default function App() {
         activeSubject={activeSubject}
         onSelectPresetDeck={handleSelectPresetDeck}
         onAddQuestion={handleAddQuestion}
+        onDeleteQuestion={handleDeleteQuestion}
         onImportQuestions={handleImportQuestions}
         onQuickLoadCauldron={handleQuickLoadCauldron}
         onOpenGatherForIngredient={(ingId) => {

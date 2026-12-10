@@ -583,6 +583,12 @@ export function parseReviewerText(
       .filter((_, i) => i !== idx)
       .map((p) => p.answer);
 
+    // Shuffle first, so each card draws different wrong choices
+    for (let i = otherAnswers.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [otherAnswers[i], otherAnswers[j]] = [otherAnswers[j], otherAnswers[i]];
+    }
+
     const distractors: string[] = [];
     for (const ans of otherAnswers) {
       if (distractors.length < 3 && ans !== pair.answer && !distractors.includes(ans)) {

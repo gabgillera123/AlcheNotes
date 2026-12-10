@@ -1,0 +1,158 @@
+diff --git a/java-src/QuizAlchemist.java b/java-src/QuizAlchemist.java
+index 3cd185b..7aa8618 100644
+--- a/java-src/QuizAlchemist.java
++++ b/java-src/QuizAlchemist.java
+@@ -327,6 +327,13 @@ public class QuizAlchemist extends JFrame {
+             List<Flashcard> imported = new ArrayList<>();
+             int idx = 1;
+             int offset = new java.util.Random().nextInt(2);
++            java.util.Set<String> answers = new java.util.LinkedHashSet<>();
++            for (String raw : lines) {
++                String[] p = splitLine(raw.trim());
++                if (p.length == 2 && !raw.trim().startsWith("#") && !p[1].trim().equalsIgnoreCase("answer")) {
++                    answers.add(p[1].trim());
++                }
++            }
+             for (String raw : lines) {
+                 String line = raw.trim();
+                 if (line.isEmpty() || line.startsWith("#")) continue;
+@@ -335,15 +342,22 @@ public class QuizAlchemist extends JFrame {
+                     String q = parts[0].trim();
+                     String a = parts[1].trim();
+                     if (q.equalsIgnoreCase("question") && a.equalsIgnoreCase("answer")) continue;
++                    // Wrong choices are random answers from the other cards
++                    List<String> wrong = new ArrayList<>(answers);
++                    wrong.remove(a);
++                    java.util.Collections.shuffle(wrong);
++                    for (String filler : new String[] {
++                            "It only applies during static bytecode compilation.",
++                            "A deprecated JVM memory pointer.",
++                            "None of the above." }) {
++                        if (wrong.size() < 3) wrong.add(filler);
++                    }
+                     // Every other True/False check is false
+                     boolean isTrue = (idx + offset) % 2 == 0;
+-                    String shown = isTrue ? a : "None of the above.";
+-                    List<String> opts = Arrays.asList(
+-                        a,
+-                        "It only applies during static bytecode compilation.",
+-                        "A deprecated JVM memory pointer.",
+-                        "None of the above."
+-                    );
++                    String shown = isTrue ? a : wrong.get(0);
++                    List<String> opts = new ArrayList<>(wrong.subList(0, 3));
++                    opts.add(a);
++                    java.util.Collections.shuffle(opts);
+                     imported.add(new Flashcard(
+                         "custom_" + (idx++), newSubject,
+                         q.endsWith("?") ? q : q + "?",
+diff --git a/src/App.tsx b/src/App.tsx
+index bcace76..a3b3b8c 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -217,6 +217,11 @@ export default function App() {
+     setShopNotice(`Added new flashcard to "${activeSubject}" Spellbook!`);
+   };
+ 
++  const handleDeleteQuestion = (id: string) => {
++    setQuestions((prev) => (prev.length > 1 ? prev.filter((q) => q.id !== id) : prev));
++    setShopNotice('Removed 1 flashcard from your Spellbook.');
++  };
++
+   const handleImportQuestions = (newQs: StudyQuestion[], subjectName: string) => {
+     setActiveSubject(subjectName);
+     setQuestions(newQs);
+@@ -1213,6 +1218,7 @@ export default function App() {
+         activeSubject={activeSubject}
+         onSelectPresetDeck={handleSelectPresetDeck}
+         onAddQuestion={handleAddQuestion}
++        onDeleteQuestion={handleDeleteQuestion}
+         onImportQuestions={handleImportQuestions}
+         onQuickLoadCauldron={handleQuickLoadCauldron}
+         onOpenGatherForIngredient={(ingId) => {
+diff --git a/src/components/SpellbookModal.tsx b/src/components/SpellbookModal.tsx
+index df85cde..a22c1cc 100644
+--- a/src/components/SpellbookModal.tsx
++++ b/src/components/SpellbookModal.tsx
+@@ -22,6 +22,7 @@ interface SpellbookModalProps {
+   activeSubject: string;
+   onSelectPresetDeck: (deckKey: string) => void;
+   onAddQuestion: (q: StudyQuestion) => void;
++  onDeleteQuestion: (id: string) => void;
+   onImportQuestions: (newQuestions: StudyQuestion[], subjectName: string) => void;
+   onQuickLoadCauldron: (recipe: PotionRecipe) => void;
+   onOpenGatherForIngredient: (ingId: IngredientId) => void;
+@@ -37,6 +38,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
+   activeSubject,
+   onSelectPresetDeck,
+   onAddQuestion,
++  onDeleteQuestion,
+   onImportQuestions,
+   onQuickLoadCauldron,
+   onOpenGatherForIngredient,
+@@ -508,7 +510,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
+                           <strong>Answer:</strong> {q.correctAnswer}
+                         </p>
+                       </div>
+-                      <div className="flex shrink-0 items-center gap-3 text-xs font-mono-tabular">
++                      <div className="flex shrink-0 flex-wrap items-center gap-3 text-xs font-mono-tabular">
+                         {q.needsPractice && (
+                           <span className="font-pixel text-[10px] font-bold text-[#dc2626]">
+                             NEEDS PRACTICE (PRIORITY)
+@@ -517,6 +519,21 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
+                         <span className="text-[#4a3f5c]">
+                           Streak: <strong>{q.masteryStreak}</strong> · Missed: <strong>{q.wrongCount}</strong>
+                         </span>
++                        <button
++                          type="button"
++                          // The game needs at least one card to ask
++                          disabled={questions.length === 1}
++                          onClick={() => {
++                            if (window.confirm(`Delete this card?\n\n${q.question}`)) {
++                              sound.playClick();
++                              onDeleteQuestion(q.id);
++                            }
++                          }}
++                          className="pixel-btn pixel-box-sm bg-[#ef4444] px-2 py-1 font-pixel text-[10px] text-white hover:bg-[#dc2626] disabled:opacity-40"
++                          aria-label={`Delete card ${index + 1}`}
++                        >
++                          Delete
++                        </button>
+                       </div>
+                     </div>
+                   ))}
+diff --git a/src/game/rules.test.ts b/src/game/rules.test.ts
+index 648605c..2b7f8c3 100644
+--- a/src/game/rules.test.ts
++++ b/src/game/rules.test.ts
+@@ -98,3 +98,13 @@ test('two missed cards do not crowd out the rest of the deck', () => {
+   for (let n = 0; n < 6; n++) recent.push(pickNextQuestion(deck, recent).id);
+   assert.ok(new Set(recent).size >= 3);
+ });
++
++test('wrong choices vary between imported cards', () => {
++  const text = Array.from({ length: 12 }, (_, i) => `Question ${i}? | answer${i}`).join('\n');
++  const cards = parseReviewerText(text);
++  const wrongSets = new Set(
++    cards.map((c) => c.options.filter((o) => o !== c.correctAnswer).sort().join())
++  );
++  assert.ok(wrongSets.size > 3);
++  for (const c of cards) assert.equal(new Set(c.options).size, 4);
++});
+diff --git a/src/game/rules.ts b/src/game/rules.ts
+index 3b5af46..a902e47 100644
+--- a/src/game/rules.ts
++++ b/src/game/rules.ts
+@@ -583,6 +583,12 @@ export function parseReviewerText(
+       .filter((_, i) => i !== idx)
+       .map((p) => p.answer);
+ 
++    // Shuffle first, so each card draws different wrong choices
++    for (let i = otherAnswers.length - 1; i > 0; i--) {
++      const j = Math.floor(Math.random() * (i + 1));
++      [otherAnswers[i], otherAnswers[j]] = [otherAnswers[j], otherAnswers[i]];
++    }
++
+     const distractors: string[] = [];
+     for (const ans of otherAnswers) {
+       if (distractors.length < 3 && ans !== pair.answer && !distractors.includes(ans)) {

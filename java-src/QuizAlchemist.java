@@ -327,6 +327,13 @@ public class QuizAlchemist extends JFrame {
             List<Flashcard> imported = new ArrayList<>();
             int idx = 1;
             int offset = new java.util.Random().nextInt(2);
+            java.util.Set<String> answers = new java.util.LinkedHashSet<>();
+            for (String raw : lines) {
+                String[] p = splitLine(raw.trim());
+                if (p.length == 2 && !raw.trim().startsWith("#") && !p[1].trim().equalsIgnoreCase("answer")) {
+                    answers.add(p[1].trim());
+                }
+            }
             for (String raw : lines) {
                 String line = raw.trim();
                 if (line.isEmpty() || line.startsWith("#")) continue;
@@ -335,15 +342,22 @@ public class QuizAlchemist extends JFrame {
                     String q = parts[0].trim();
                     String a = parts[1].trim();
                     if (q.equalsIgnoreCase("question") && a.equalsIgnoreCase("answer")) continue;
+                    // Wrong choices are random answers from the other cards
+                    List<String> wrong = new ArrayList<>(answers);
+                    wrong.remove(a);
+                    java.util.Collections.shuffle(wrong);
+                    for (String filler : new String[] {
+                            "It only applies during static bytecode compilation.",
+                            "A deprecated JVM memory pointer.",
+                            "None of the above." }) {
+                        if (wrong.size() < 3) wrong.add(filler);
+                    }
                     // Every other True/False check is false
                     boolean isTrue = (idx + offset) % 2 == 0;
-                    String shown = isTrue ? a : "None of the above.";
-                    List<String> opts = Arrays.asList(
-                        a,
-                        "It only applies during static bytecode compilation.",
-                        "A deprecated JVM memory pointer.",
-                        "None of the above."
-                    );
+                    String shown = isTrue ? a : wrong.get(0);
+                    List<String> opts = new ArrayList<>(wrong.subList(0, 3));
+                    opts.add(a);
+                    java.util.Collections.shuffle(opts);
                     imported.add(new Flashcard(
                         "custom_" + (idx++), newSubject,
                         q.endsWith("?") ? q : q + "?",
