@@ -126,7 +126,7 @@ export const JavaSourceModal: React.FC<JavaSourceModalProps> = ({ isOpen, onClos
                   HOW JAVA OOP PRINCIPLES POWER ALCHENOTES
                 </h3>
                 <p className="mt-1 text-xs text-[#4a3f5c]">
-                  Use this reference guide for your Java Object-Oriented Programming presentation or defense. The complete source file is saved in the project at <code>/java-src/QuizAlchemist.java</code>.
+                  The complete source file is saved in the project at <code>/java-src/QuizAlchemist.java</code>.
                 </p>
 
                 <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
