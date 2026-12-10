@@ -29,12 +29,12 @@ export const UpgradesModal: React.FC<UpgradesModalProps> = ({
     >
       <div className="pixel-box flex max-h-[90vh] w-full max-w-3xl flex-col bg-[#fdf6e3] text-[#1e1b2e]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#b45309] px-5 py-3 text-white">
+        <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#b45309] px-3 py-2 sm:px-5 sm:py-3 text-white">
           <div>
             <h2 id="upgrades-modal-title" className="font-pixel text-lg text-[#fef08a]">
               ALCHEMIST GUILD SHOP UPGRADES
             </h2>
-            <p className="text-xs text-amber-100">
+            <p className="hidden text-xs text-amber-100 sm:block short:hidden">
               Spend gold coins from happy customers on magical tools that help you study & brew!
             </p>
           </div>
@@ -57,7 +57,7 @@ export const UpgradesModal: React.FC<UpgradesModalProps> = ({
         </div>
 
         {/* Upgrades Grid */}
-        <div className="grid grid-cols-1 gap-4 overflow-y-auto p-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 min-h-0 overflow-y-auto p-3 sm:p-6 md:grid-cols-2">
           {SHOP_UPGRADES.map((upg) => {
             const isOwned = ownedUpgrades.includes(upg.id);
             const canAfford = gold >= upg.cost;

@@ -83,3 +83,20 @@
 .animate-flame {
   animation: flickerFlame 0.65s ease-in-out infinite;
 }
+
+/* Side-by-side layout: desktops, laptops and sideways phones */
+@custom-variant wide {
+  @media (min-width: 1024px), (min-width: 640px) and (orientation: landscape) {
+    @slot;
+  }
+}
+/* Very short screens, such as a sideways phone */
+@custom-variant short (@media (max-height: 500px));
+
+/* Finger-sized buttons on touch screens */
+@media (pointer: coarse) {
+  .pixel-btn {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}

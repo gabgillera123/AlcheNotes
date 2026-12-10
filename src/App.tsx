@@ -27,6 +27,8 @@ import { CauldronStabilizeModal } from './components/CauldronStabilizeModal';
 import { UpgradesModal } from './components/UpgradesModal';
 import { JavaSourceModal } from './components/JavaSourceModal';
 import { sound } from './utils/sound';
+import { isUserCard, loadDeck, saveDeck } from './utils/storage';
+import { useShopScale } from './utils/useShopScale';
 
 type GameState = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -42,12 +44,16 @@ export default function App() {
   });
 
   // Reviewer & Study Deck State
+  const [savedDeck] = useState(loadDeck);
   const [activeSubject, setActiveSubject] = useState<string>(
-    PRESET_DECKS.cs_oop.subject
+    savedDeck?.subject ?? PRESET_DECKS.cs_oop.subject
   );
-  const [questions, setQuestions] = useState<StudyQuestion[]>(() =>
-    structuredClone(PRESET_DECKS.cs_oop.questions)
+  const [questions, setQuestions] = useState<StudyQuestion[]>(
+    () => savedDeck?.questions ?? structuredClone(PRESET_DECKS.cs_oop.questions)
   );
+  useEffect(() => saveDeck(activeSubject, questions), [activeSubject, questions]);
+  const [runId, setRunId] = useState(0);
+  const shopScale = useShopScale();
 
   // Shop Inventory, Cauldron, & Economy State
   const [inventory, setInventory] = useState<Record<IngredientId, number>>(() =>
@@ -117,6 +123,7 @@ export default function App() {
     setMaxVitality(3);
     setOwnedUpgrades([]);
     setEndRunSummary(null);
+    setRunId((id) => id + 1);
     setSpellbookOpen(false);
     setGatherOpen(false);
     setStabilizeOpen(false);
@@ -137,6 +144,8 @@ export default function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
       if (gameState === 'title') {
+        // Leave Enter/Space alone on a focused button or while a window is open
+        if (tag === 'BUTTON' || spellbookOpen || javaModalOpen) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           startNewGame();
@@ -146,6 +155,8 @@ export default function App() {
 
       if (gameState === 'playing') {
         if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
+          // The cauldron check has its own X; a key press must not undo a wrong answer
+          if (stabilizeOpen) return;
           if (spellbookOpen || gatherOpen || stabilizeOpen || upgradesOpen) {
             setSpellbookOpen(false);
             setGatherOpen(false);
@@ -182,6 +193,7 @@ export default function App() {
     gatherOpen,
     stabilizeOpen,
     upgradesOpen,
+    javaModalOpen,
     startNewGame,
   ]);
 
@@ -189,6 +201,12 @@ export default function App() {
   const handleSelectPresetDeck = (deckKey: string) => {
     const preset = PRESET_DECKS[deckKey];
     if (!preset) return;
+    if (
+      questions.some(isUserCard) &&
+      !window.confirm('Loading this deck will delete your own flashcards. Continue?')
+    ) {
+      return;
+    }
     setActiveSubject(preset.subject);
     setQuestions(structuredClone(preset.questions));
     setShopNotice(`Loaded "${preset.title}" (${preset.questions.length} cards) into your Spellbook!`);
@@ -430,7 +448,7 @@ export default function App() {
       ===================================================================== */}
       {gameState === 'title' && (
         <section
-          className="relative z-40 flex min-h-screen w-full flex-col items-center justify-between px-6 py-10 text-white"
+          className="relative z-40 flex min-h-dvh w-full flex-col items-center justify-between px-4 py-6 text-white sm:px-6 sm:py-10 short:py-2"
           style={{
             backgroundImage:
               'linear-gradient(rgba(24, 16, 32, 0.12), rgba(24, 16, 32, 0.12)), url(/assets/intro-gradient.png)',
@@ -447,7 +465,7 @@ export default function App() {
           {/* Centerpiece Emblem & Start Lockup */}
           <div className="my-auto flex w-full max-w-2xl flex-col items-center text-center">
             {/* Custom Inline SVG Crest Lockup */}
-            <div className="mb-4 flex items-center justify-center gap-6">
+            <div className="mb-4 flex items-center justify-center gap-6 short:hidden">
               <SpellbookSprite className="h-20 w-20" />
               <CauldronSprite isGolden={false} isBubblingFast={false} className="h-28 w-28" />
               <IngredientSprite id="dragon_scale" className="h-20 w-20" />
@@ -455,7 +473,7 @@ export default function App() {
 
             <svg
               viewBox="0 0 540 84"
-              className="w-full max-w-xl"
+              className="w-full max-w-xl short:max-w-xs"
               role="img"
               aria-label="AlcheNotes"
             >
@@ -475,13 +493,13 @@ export default function App() {
               </text>
             </svg>
 
-            <p className="mt-4 max-w-lg text-sm leading-relaxed text-purple-100 md:text-base">
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-purple-100 md:text-base short:hidden">
               Load your real-life exam notes into a magical Spellbook, harvest rare Dragon Scales &
               Ice Berries by answering study flashcards, and brew 5-Star Elixirs for quirky customers!
             </p>
 
             {/* Quick Subject Picker on Title Screen */}
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2 short:mt-2">
               <span className="font-pixel text-xs text-[#fde047]">STUDY DECK:</span>
               {Object.entries(PRESET_DECKS).map(([key, deck]) => (
                 <button
@@ -503,12 +521,12 @@ export default function App() {
             </div>
 
             {/* Primary Start CTA (<3 menu actions) */}
-            <div className="mt-8 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-4 grid w-full grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4 short:mt-3">
               <button
                 type="button"
                 data-start="true"
                 onClick={startNewGame}
-                className="pixel-btn pixel-box h-16 w-full bg-[#a3e635] px-2 font-pixel text-xs font-bold text-[#181020] hover:bg-[#bef264] sm:text-sm"
+                className="pixel-btn pixel-box h-12 w-full sm:h-16 short:h-12 bg-[#a3e635] px-2 font-pixel text-xs font-bold text-[#181020] hover:bg-[#bef264] sm:text-sm"
               >
                 OPEN POTION SHOP
               </button>
@@ -519,7 +537,7 @@ export default function App() {
                   setSpellbookTab('import');
                   setSpellbookOpen(true);
                 }}
-                className="pixel-btn pixel-box h-16 w-full bg-[#7c3aed] px-2 font-pixel text-xs text-white hover:bg-[#6d28d9] sm:text-sm"
+                className="pixel-btn pixel-box h-12 w-full sm:h-16 short:h-12 bg-[#7c3aed] px-2 font-pixel text-xs text-white hover:bg-[#6d28d9] sm:text-sm"
               >
                 UPLOAD / EDIT REVIEWER
               </button>
@@ -529,7 +547,7 @@ export default function App() {
                   sound.playClick();
                   setJavaModalOpen(true);
                 }}
-                className="pixel-btn pixel-box h-16 w-full bg-[#0284c7] px-2 font-pixel text-xs text-white hover:bg-[#0369a1] sm:text-sm"
+                className="pixel-btn pixel-box h-12 w-full sm:h-16 short:h-12 bg-[#0284c7] px-2 font-pixel text-xs text-white hover:bg-[#0369a1] sm:text-sm"
               >
                 JAVA OOP SOURCE (.JAVA)
               </button>
@@ -537,7 +555,7 @@ export default function App() {
           </div>
 
           {/* Flat Single-Line Control Hint at Bottom Margin */}
-          <div className="font-pixel text-xs text-purple-300">
+          <div className="hidden font-pixel text-xs text-purple-300 pointer-fine:block short:hidden">
             Enter / Space Start · [B] Spellbook · [G] Gather Ingredients · [U] Shop Upgrades · [P] Pause
           </div>
         </section>
@@ -548,11 +566,14 @@ export default function App() {
           Matches /public/assets/aistudio/image_0de59231.png 1-to-1!
       ===================================================================== */}
       {gameState !== 'title' && (
-        <div className="relative mx-auto flex min-h-screen max-w-[1440px] flex-col justify-between">
+        <div
+          className="relative mx-auto flex min-h-dvh max-w-[1440px] flex-col justify-between"
+          style={shopScale === 1 ? undefined : { zoom: shopScale, minHeight: `${100 / shopScale}dvh` }}
+        >
           {/* Top World-Matched HUD Strip */}
-          <div className="z-20 flex flex-nowrap items-center justify-between gap-3 overflow-x-auto overflow-y-hidden border-b-4 border-[#181020] bg-[#27153d] px-3 py-2 text-white">
+          <div className="z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b-4 border-[#181020] bg-[#27153d] px-3 py-2 text-white">
             {/* Left Cluster: Vitality Pips, Gold Coins, Shift Progress */}
-            <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap">
               {/* Discrete Vitality Pips */}
               <div className="flex items-center gap-2" aria-label={`Vitality ${vitality} of ${maxVitality}`}>
                 <span className="font-pixel text-[11px] text-purple-300">VITALITY</span>
@@ -613,7 +634,7 @@ export default function App() {
             </div>
 
             {/* Right Cluster: Upgrades & Utility Controls */}
-            <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+            <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
               <button
                 type="button"
                 onClick={(e) => {
@@ -677,7 +698,7 @@ export default function App() {
                 }}
                 className="pixel-btn pixel-box-sm shrink-0 bg-[#4c1d95] px-2 py-1 font-pixel text-[10px] text-white hover:bg-[#5b21b6]"
                 aria-label="Restart Shift"
-                title="Restart [R]"
+                title="Restart"
               >
                 RESTART
               </button>
@@ -702,9 +723,9 @@ export default function App() {
             />
 
             {/* Upper Shop Room Area (Left Window & Gather Button, Center Door & Customer, Right Wooden Shelf) */}
-            <div className="relative z-10 grid flex-1 grid-cols-1 gap-6 px-6 pt-5 lg:grid-cols-12">
+            <div className="relative z-10 grid flex-1 grid-cols-1 gap-3 px-3 pt-3 sm:gap-6 sm:px-6 sm:pt-5 wide:grid-cols-12 short:gap-3 short:pt-2">
               {/* LEFT ZONE (Cols 1-4): "GATHER INGREDIENTS" Pixel Pill + Sunny Window with Yellow Curtains */}
-              <div className="flex flex-col items-start justify-between lg:col-span-4">
+              <div className="flex flex-col items-start justify-between wide:col-span-4">
                 {/* Top-Left Pixel Pill Button: GATHER INGREDIENTS (Matches reference!) */}
                 <button
                   type="button"
@@ -722,8 +743,8 @@ export default function App() {
                 </button>
 
                 {/* Sunny Shop Window with Golden Pixel Curtains (Matches reference!) */}
-                <div className="flex w-full flex-col lg:flex-1 lg:justify-center">
-                  <div className="my-4 self-center lg:my-0 lg:self-start lg:ml-32">
+                <div className="hidden w-full flex-col wide:flex wide:flex-1 wide:justify-center short:hidden">
+                  <div className="my-4 self-center wide:my-0 wide:self-start xl:ml-32">
                     <button
                       type="button"
                       onClick={() => {
@@ -760,10 +781,10 @@ export default function App() {
               </div>
 
               {/* CENTER ZONE (Cols 5-8): Wooden Arched Door + Quirky Customer at Counter */}
-              <div className="flex flex-col items-center justify-end lg:col-span-4">
+              <div className="flex flex-col items-center justify-end wide:col-span-4">
                 <div className="relative flex flex-col items-center">
                   {/* Arched Wooden Shop Door Behind Customer (Matches Reference Image!) */}
-                  <div className="relative flex h-72 w-52 flex-col justify-between rounded-t-full border-8 border-[#181020] bg-[#75452f] pt-10 shadow-[0_8px_0_rgba(24,16,32,0.35),inset_0_0_0_4px_#b77a4b,inset_0_0_24px_rgba(24,16,32,0.55)] sm:h-80 sm:w-56">
+                  <div className="relative flex h-56 w-44 flex-col justify-between rounded-t-full border-8 border-[#181020] bg-[#75452f] pt-10 shadow-[0_8px_0_rgba(24,16,32,0.35),inset_0_0_0_4px_#b77a4b,inset_0_0_24px_rgba(24,16,32,0.55)] sm:h-80 sm:w-56 short:h-52 short:w-40">
                     {/* Vertical Wood Plank Lines */}
                     <div
                       className="absolute inset-0 opacity-30"
@@ -801,7 +822,7 @@ export default function App() {
                       <CustomerSprite
                         ailmentState={currentCustomer.ailmentState}
                         cured={customerCured}
-                        className="h-52 w-48 drop-shadow-[0_4px_0_rgba(24,16,32,0.5)] sm:h-60 sm:w-56"
+                        className="h-40 w-36 drop-shadow-[0_4px_0_rgba(24,16,32,0.5)] sm:h-60 sm:w-56 short:h-36 short:w-32"
                       />
                     </div>
                   </div>
@@ -841,13 +862,13 @@ export default function App() {
               </div>
 
               {/* RIGHT ZONE (Cols 9-12): Tall Wooden Apothecary Shelf with Spellbook & Ingredients */}
-              <div className="flex flex-col justify-end lg:col-span-4">
+              <div className="flex flex-col justify-end wide:col-span-4">
                 <div className="pixel-box border-4 border-[#181020] bg-[#9c6644] p-3">
                   {/* Top Wooden Crown Molding */}
-                  <div className="mb-2 h-4 w-full border-2 border-[#181020] bg-[#b07d56]" />
+                  <div className="mb-2 hidden h-4 w-full border-2 border-[#181020] bg-[#b07d56] sm:block short:hidden" />
 
                   {/* SHELF 1: SPELLBOOK COMPARTMENT */}
-                  <div className="relative flex flex-col items-center justify-center border-4 border-[#181020] bg-[#36221c] p-4">
+                  <div className="relative flex flex-col items-center justify-center border-4 border-[#181020] bg-[#36221c] p-2 sm:p-4 short:p-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -857,7 +878,7 @@ export default function App() {
                       }}
                       className="group flex flex-col items-center focus:outline-none"
                     >
-                      <SpellbookSprite className="h-20 w-20 transition-transform group-hover:scale-105" />
+                      <SpellbookSprite className="h-12 w-12 sm:h-20 sm:w-20 short:h-10 short:w-10 transition-transform group-hover:scale-105" />
                       <span className="pixel-box-sm -mt-2 bg-white px-3 py-1 font-pixel text-xs font-bold text-[#181020] group-hover:bg-[#fef08a]">
                         SPELLBOOK
                       </span>
@@ -865,14 +886,14 @@ export default function App() {
                   </div>
 
                   {/* Wooden Plank Banner: INGREDIENTS */}
-                  <div className="my-2 flex justify-center">
+                  <div className="my-2 flex justify-center short:hidden">
                     <div className="pixel-box-sm border-2 border-[#181020] bg-[#d4a373] px-6 py-1 font-pixel text-xs font-bold tracking-wider text-[#181020]">
                       INGREDIENTS
                     </div>
                   </div>
 
                   {/* SHELF 2: ICE BERRY VIAL & MOONWATER FLASK */}
-                  <div className="grid grid-cols-2 gap-2 border-4 border-[#181020] bg-[#36221c] p-3">
+                  <div className="grid grid-cols-2 gap-2 border-4 border-[#181020] bg-[#36221c] p-2 sm:p-3 short:p-1">
                     {(['ice_berry', 'moonwater'] as IngredientId[]).map((id) => {
                       const count = inventory[id] || 0;
                       const neededCount = currentRecipe.ingredients[id] || 0;
@@ -888,7 +909,7 @@ export default function App() {
                         >
                           <IngredientSprite
                             id={id}
-                            className="h-14 w-14 transition-transform group-hover:scale-105"
+                            className="h-10 w-10 sm:h-14 sm:w-14 short:h-8 short:w-8 transition-transform group-hover:scale-105"
                           />
                           <span className="mt-1 font-pixel text-[11px] text-amber-100">
                             {INGREDIENTS[id].name}
@@ -908,10 +929,10 @@ export default function App() {
                   </div>
 
                   {/* Middle Shelf Divider */}
-                  <div className="my-2 h-3 w-full border-2 border-[#181020] bg-[#b07d56]" />
+                  <div className="my-2 h-3 w-full short:my-1 short:h-1 border-2 border-[#181020] bg-[#b07d56]" />
 
                   {/* SHELF 3: MANDRAKE ESSENCE & SPARKLING DRAGON SCALE */}
-                  <div className="grid grid-cols-2 gap-2 border-4 border-[#181020] bg-[#36221c] p-3">
+                  <div className="grid grid-cols-2 gap-2 border-4 border-[#181020] bg-[#36221c] p-2 sm:p-3 short:p-1">
                     {(['mandrake_root', 'dragon_scale'] as IngredientId[]).map((id) => {
                       const count = inventory[id] || 0;
                       const neededCount = currentRecipe.ingredients[id] || 0;
@@ -934,7 +955,7 @@ export default function App() {
                         >
                           <IngredientSprite
                             id={id}
-                            className="h-14 w-14 transition-transform group-hover:scale-105"
+                            className="h-10 w-10 sm:h-14 sm:w-14 short:h-8 short:w-8 transition-transform group-hover:scale-105"
                           />
                           <span className="mt-1 font-pixel text-[11px] text-amber-100">
                             {INGREDIENTS[id].name}
@@ -961,10 +982,10 @@ export default function App() {
                 FOREGROUND WOODEN COUNTER, CAULDRON & RETRO DIALOG WINDOW
                 (Matches bottom section of reference image!)
             =================================================================== */}
-            <div className="relative z-20 mt-2">
+            <div className="relative z-20 mt-2 short:mt-1">
               {/* Darker Wood Wainscoting Behind Counter */}
               <div
-                className="h-10 w-full border-t-4 border-[#181020]"
+                className="h-4 w-full border-t-4 border-[#181020] sm:h-10 short:h-3"
                 style={{
                   background:
                     'repeating-linear-gradient(0deg, #8c583a, #8c583a 10px, #6f432a 10px, #6f432a 14px)',
@@ -973,16 +994,16 @@ export default function App() {
 
               {/* Warm Light-Wood Plank Tabletop Counter */}
               <div
-                className="relative min-h-[215px] w-full border-t-4 border-[#181020] px-6 py-4"
+                className="relative w-full border-t-4 border-[#181020] px-3 py-3 sm:min-h-[215px] sm:px-6 sm:py-4 short:min-h-0 short:py-2"
                 style={{
                   background:
                     'repeating-linear-gradient(0deg, #deb887, #deb887 22px, #cfa36e 22px, #cfa36e 26px)',
                 }}
               >
-                <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-6 lg:grid-cols-12">
+                <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-3 sm:gap-6 wide:grid-cols-12">
                   {/* BOTTOM-LEFT: BUBBLING BLACK (OR GOLDEN) CAULDRON */}
-                  <div className="flex flex-col items-center sm:flex-row lg:col-span-5 gap-4">
-                    <div className="relative -mt-14 shrink-0">
+                  <div className="flex items-center gap-2 sm:gap-4 wide:col-span-5">
+                    <div className="relative shrink-0 sm:-mt-14 short:mt-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -1000,13 +1021,13 @@ export default function App() {
                           isGolden={hasGoldenCauldron}
                           isBubblingFast={readyToBrewCurrentOrder}
                           ingredientCount={totalCauldronItems}
-                          className="h-48 w-48 transition-transform group-hover:scale-105 sm:h-52 sm:w-52"
+                          className="h-24 w-24 transition-transform group-hover:scale-105 sm:h-52 sm:w-52 wide:h-40 wide:w-40 xl:h-52 xl:w-52 short:h-24 short:w-24"
                         />
                       </button>
                     </div>
 
                     {/* Cauldron Recipe & Action Readout Panel */}
-                    <div className="pixel-box-sm flex-1 bg-[#fdf6e3] p-3 text-[#1e1b2e]">
+                    <div className="pixel-box-sm min-w-0 flex-1 bg-[#fdf6e3] p-3 text-[#1e1b2e]">
                       <div className="flex items-center justify-between border-b border-[#d6cbb5] pb-1">
                         <span className="font-pixel text-xs font-bold text-[#4c1d95]">
                           {hasGoldenCauldron ? '★ GOLDEN CAULDRON' : 'IRON CAULDRON'}
@@ -1096,7 +1117,7 @@ export default function App() {
                   </div>
 
                   {/* BOTTOM-RIGHT: RETRO DIALOG & GUIDE INSTRUCTIONS WINDOW (Matches Reference Image!) */}
-                  <div className="lg:col-span-7">
+                  <div className="wide:col-span-7">
                     <div className="pixel-box bg-white text-[#181020]">
                       {/* Pink/Lavender Retro Title Bar (`GUIDE INSTRUCTIONS` in reference mockup) */}
                       <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#f5b8e2] px-4 py-1.5">
@@ -1129,7 +1150,7 @@ export default function App() {
                               <strong>Status:</strong> {shopNotice}
                             </p>
 
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <div className="flex max-w-full flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1201,6 +1222,7 @@ export default function App() {
       />
 
       <GatherIngredientsModal
+        key={`gather-${runId}`}
         isOpen={gatherOpen}
         onClose={() => setGatherOpen(false)}
         initialTargetIngredient={gatherTargetIng}

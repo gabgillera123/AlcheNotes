@@ -1,0 +1,1072 @@
+diff --git a/java-src/QuizAlchemist.java b/java-src/QuizAlchemist.java
+index 22f2a1d..3cd185b 100644
+--- a/java-src/QuizAlchemist.java
++++ b/java-src/QuizAlchemist.java
+@@ -276,18 +276,23 @@ public class QuizAlchemist extends JFrame {
+                 "Which keyword is used in Java to call a superclass constructor or overridden method?",
+                 "super",
+                 Arrays.asList("super", "this", "extends", "instanceof"),
+-                "The super() constructor call must be the first statement inside a subclass constructor.",
+-                true,
++                "The super keyword refers to a subclass of the current class.",
++                false,
+                 "Refers directly to the parent (super) class."
+             ));
+         }
+ 
++        private final List<String> recentIds = new ArrayList<>();
++
+         @Override
+         public Flashcard pickNextCard(String lastQuestionId) {
+             if (cards.isEmpty()) loadDefaultJavaOopDeck();
++            // Skip the last two cards shown, so two missed cards cannot crowd out the rest
++            if (lastQuestionId != null && !recentIds.contains(lastQuestionId)) recentIds.add(lastQuestionId);
++            while (recentIds.size() > Math.min(2, cards.size() - 1)) recentIds.remove(0);
+             List<Flashcard> pool = new ArrayList<>();
+             for (Flashcard c : cards) {
+-                if (!c.getId().equals(lastQuestionId)) pool.add(c);
++                if (!recentIds.contains(c.getId())) pool.add(c);
+             }
+             if (pool.isEmpty()) pool.addAll(cards);
+             pool.sort((a, b) -> Integer.compare(b.getPriorityScore(), a.getPriorityScore()));
+@@ -304,17 +309,35 @@ public class QuizAlchemist extends JFrame {
+             }
+         }
+ 
++        /** Splits a line into question and answer. Commas inside the question are kept. */
++        private static String[] splitLine(String line) {
++            if (line.contains("|")) return line.split("\\|", 2);
++            if (line.contains("\t")) return line.split("\t", 2);
++            java.util.regex.Matcher m = java.util.regex.Pattern
++                .compile("^\"((?:[^\"]|\"\")*)\"\\s*,\\s*\"?(.*?)\"?$").matcher(line);
++            if (m.matches()) {
++                return new String[] { m.group(1).replace("\"\"", "\""), m.group(2).replace("\"\"", "\"") };
++            }
++            m = java.util.regex.Pattern.compile("^(.*?\\?)\\s*,\\s*(.+)$").matcher(line);
++            if (m.matches()) return new String[] { m.group(1), m.group(2) };
++            return line.split(",", 2);
++        }
++
+         public int importLines(List<String> lines, String newSubject) {
+             List<Flashcard> imported = new ArrayList<>();
+             int idx = 1;
++            int offset = new java.util.Random().nextInt(2);
+             for (String raw : lines) {
+                 String line = raw.trim();
+                 if (line.isEmpty() || line.startsWith("#")) continue;
+-                String[] parts = line.contains("|") ? line.split("\\|", 2) : line.split(",", 2);
++                String[] parts = splitLine(line);
+                 if (parts.length == 2) {
+                     String q = parts[0].trim();
+                     String a = parts[1].trim();
+                     if (q.equalsIgnoreCase("question") && a.equalsIgnoreCase("answer")) continue;
++                    // Every other True/False check is false
++                    boolean isTrue = (idx + offset) % 2 == 0;
++                    String shown = isTrue ? a : "None of the above.";
+                     List<String> opts = Arrays.asList(
+                         a,
+                         "It only applies during static bytecode compilation.",
+@@ -325,9 +348,11 @@ public class QuizAlchemist extends JFrame {
+                         "custom_" + (idx++), newSubject,
+                         q.endsWith("?") ? q : q + "?",
+                         a, opts,
+-                        "Regarding \"" + q + "\": The correct answer is \"" + a + "\".",
+-                        true,
+-                        "Starts with \"" + a.substring(0, Math.min(8, a.length())) + "...\""
++                        "Regarding \"" + q + "\": The correct answer is \"" + shown + "\".",
++                        isTrue,
++                        a.length() > 1
++                            ? "Starts with \"" + a.charAt(0) + "\" and is " + a.length() + " characters long."
++                            : "The answer is very short."
+                     ));
+                 }
+             }
+diff --git a/src/App.tsx b/src/App.tsx
+index 4f4e029..bcace76 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -27,6 +27,8 @@ import { CauldronStabilizeModal } from './components/CauldronStabilizeModal';
+ import { UpgradesModal } from './components/UpgradesModal';
+ import { JavaSourceModal } from './components/JavaSourceModal';
+ import { sound } from './utils/sound';
++import { isUserCard, loadDeck, saveDeck } from './utils/storage';
++import { useShopScale } from './utils/useShopScale';
+ 
+ type GameState = 'title' | 'playing' | 'paused' | 'gameover';
+ 
+@@ -42,12 +44,16 @@ export default function App() {
+   });
+ 
+   // Reviewer & Study Deck State
++  const [savedDeck] = useState(loadDeck);
+   const [activeSubject, setActiveSubject] = useState<string>(
+-    PRESET_DECKS.cs_oop.subject
++    savedDeck?.subject ?? PRESET_DECKS.cs_oop.subject
+   );
+-  const [questions, setQuestions] = useState<StudyQuestion[]>(() =>
+-    structuredClone(PRESET_DECKS.cs_oop.questions)
++  const [questions, setQuestions] = useState<StudyQuestion[]>(
++    () => savedDeck?.questions ?? structuredClone(PRESET_DECKS.cs_oop.questions)
+   );
++  useEffect(() => saveDeck(activeSubject, questions), [activeSubject, questions]);
++  const [runId, setRunId] = useState(0);
++  const shopScale = useShopScale();
+ 
+   // Shop Inventory, Cauldron, & Economy State
+   const [inventory, setInventory] = useState<Record<IngredientId, number>>(() =>
+@@ -117,6 +123,7 @@ export default function App() {
+     setMaxVitality(3);
+     setOwnedUpgrades([]);
+     setEndRunSummary(null);
++    setRunId((id) => id + 1);
+     setSpellbookOpen(false);
+     setGatherOpen(false);
+     setStabilizeOpen(false);
+@@ -137,6 +144,8 @@ export default function App() {
+       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+ 
+       if (gameState === 'title') {
++        // Leave Enter/Space alone on a focused button or while a window is open
++        if (tag === 'BUTTON' || spellbookOpen || javaModalOpen) return;
+         if (e.key === 'Enter' || e.key === ' ') {
+           e.preventDefault();
+           startNewGame();
+@@ -146,6 +155,8 @@ export default function App() {
+ 
+       if (gameState === 'playing') {
+         if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
++          // The cauldron check has its own X; a key press must not undo a wrong answer
++          if (stabilizeOpen) return;
+           if (spellbookOpen || gatherOpen || stabilizeOpen || upgradesOpen) {
+             setSpellbookOpen(false);
+             setGatherOpen(false);
+@@ -182,6 +193,7 @@ export default function App() {
+     gatherOpen,
+     stabilizeOpen,
+     upgradesOpen,
++    javaModalOpen,
+     startNewGame,
+   ]);
+ 
+@@ -189,6 +201,12 @@ export default function App() {
+   const handleSelectPresetDeck = (deckKey: string) => {
+     const preset = PRESET_DECKS[deckKey];
+     if (!preset) return;
++    if (
++      questions.some(isUserCard) &&
++      !window.confirm('Loading this deck will delete your own flashcards. Continue?')
++    ) {
++      return;
++    }
+     setActiveSubject(preset.subject);
+     setQuestions(structuredClone(preset.questions));
+     setShopNotice(`Loaded "${preset.title}" (${preset.questions.length} cards) into your Spellbook!`);
+@@ -430,7 +448,7 @@ export default function App() {
+       ===================================================================== */}
+       {gameState === 'title' && (
+         <section
+-          className="relative z-40 flex min-h-screen w-full flex-col items-center justify-between px-6 py-10 text-white"
++          className="relative z-40 flex min-h-dvh w-full flex-col items-center justify-between px-4 py-6 text-white sm:px-6 sm:py-10 short:py-2"
+           style={{
+             backgroundImage:
+               'linear-gradient(rgba(24, 16, 32, 0.12), rgba(24, 16, 32, 0.12)), url(/assets/intro-gradient.png)',
+@@ -447,7 +465,7 @@ export default function App() {
+           {/* Centerpiece Emblem & Start Lockup */}
+           <div className="my-auto flex w-full max-w-2xl flex-col items-center text-center">
+             {/* Custom Inline SVG Crest Lockup */}
+-            <div className="mb-4 flex items-center justify-center gap-6">
++            <div className="mb-4 flex items-center justify-center gap-6 short:hidden">
+               <SpellbookSprite className="h-20 w-20" />
+               <CauldronSprite isGolden={false} isBubblingFast={false} className="h-28 w-28" />
+               <IngredientSprite id="dragon_scale" className="h-20 w-20" />
+@@ -455,7 +473,7 @@ export default function App() {
+ 
+             <svg
+               viewBox="0 0 540 84"
+-              className="w-full max-w-xl"
++              className="w-full max-w-xl short:max-w-xs"
+               role="img"
+               aria-label="AlcheNotes"
+             >
+@@ -475,13 +493,13 @@ export default function App() {
+               </text>
+             </svg>
+ 
+-            <p className="mt-4 max-w-lg text-sm leading-relaxed text-purple-100 md:text-base">
++            <p className="mt-4 max-w-lg text-sm leading-relaxed text-purple-100 md:text-base short:hidden">
+               Load your real-life exam notes into a magical Spellbook, harvest rare Dragon Scales &
+               Ice Berries by answering study flashcards, and brew 5-Star Elixirs for quirky customers!
+             </p>
+ 
+             {/* Quick Subject Picker on Title Screen */}
+-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
++            <div className="mt-6 flex flex-wrap items-center justify-center gap-2 short:mt-2">
+               <span className="font-pixel text-xs text-[#fde047]">STUDY DECK:</span>
+               {Object.entries(PRESET_DECKS).map(([key, deck]) => (
+                 <button
+@@ -503,12 +521,12 @@ export default function App() {
+             </div>
+ 
+             {/* Primary Start CTA (<3 menu actions) */}
+-            <div className="mt-8 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
++            <div className="mt-4 grid w-full grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4 short:mt-3">
+               <button
+                 type="button"
+                 data-start="true"
+                 onClick={startNewGame}
+-                className="pixel-btn pixel-box h-16 w-full bg-[#a3e635] px-2 font-pixel text-xs font-bold text-[#181020] hover:bg-[#bef264] sm:text-sm"
++                className="pixel-btn pixel-box h-12 w-full sm:h-16 short:h-12 bg-[#a3e635] px-2 font-pixel text-xs font-bold text-[#181020] hover:bg-[#bef264] sm:text-sm"
+               >
+                 OPEN POTION SHOP
+               </button>
+@@ -519,7 +537,7 @@ export default function App() {
+                   setSpellbookTab('import');
+                   setSpellbookOpen(true);
+                 }}
+-                className="pixel-btn pixel-box h-16 w-full bg-[#7c3aed] px-2 font-pixel text-xs text-white hover:bg-[#6d28d9] sm:text-sm"
++                className="pixel-btn pixel-box h-12 w-full sm:h-16 short:h-12 bg-[#7c3aed] px-2 font-pixel text-xs text-white hover:bg-[#6d28d9] sm:text-sm"
+               >
+                 UPLOAD / EDIT REVIEWER
+               </button>
+@@ -529,7 +547,7 @@ export default function App() {
+                   sound.playClick();
+                   setJavaModalOpen(true);
+                 }}
+-                className="pixel-btn pixel-box h-16 w-full bg-[#0284c7] px-2 font-pixel text-xs text-white hover:bg-[#0369a1] sm:text-sm"
++                className="pixel-btn pixel-box h-12 w-full sm:h-16 short:h-12 bg-[#0284c7] px-2 font-pixel text-xs text-white hover:bg-[#0369a1] sm:text-sm"
+               >
+                 JAVA OOP SOURCE (.JAVA)
+               </button>
+@@ -537,7 +555,7 @@ export default function App() {
+           </div>
+ 
+           {/* Flat Single-Line Control Hint at Bottom Margin */}
+-          <div className="font-pixel text-xs text-purple-300">
++          <div className="hidden font-pixel text-xs text-purple-300 pointer-fine:block short:hidden">
+             Enter / Space Start · [B] Spellbook · [G] Gather Ingredients · [U] Shop Upgrades · [P] Pause
+           </div>
+         </section>
+@@ -548,11 +566,14 @@ export default function App() {
+           Matches /public/assets/aistudio/image_0de59231.png 1-to-1!
+       ===================================================================== */}
+       {gameState !== 'title' && (
+-        <div className="relative mx-auto flex min-h-screen max-w-[1440px] flex-col justify-between">
++        <div
++          className="relative mx-auto flex min-h-dvh max-w-[1440px] flex-col justify-between"
++          style={shopScale === 1 ? undefined : { zoom: shopScale, minHeight: `${100 / shopScale}dvh` }}
++        >
+           {/* Top World-Matched HUD Strip */}
+-          <div className="z-20 flex flex-nowrap items-center justify-between gap-3 overflow-x-auto overflow-y-hidden border-b-4 border-[#181020] bg-[#27153d] px-3 py-2 text-white">
++          <div className="z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b-4 border-[#181020] bg-[#27153d] px-3 py-2 text-white">
+             {/* Left Cluster: Vitality Pips, Gold Coins, Shift Progress */}
+-            <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
++            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap">
+               {/* Discrete Vitality Pips */}
+               <div className="flex items-center gap-2" aria-label={`Vitality ${vitality} of ${maxVitality}`}>
+                 <span className="font-pixel text-[11px] text-purple-300">VITALITY</span>
+@@ -613,7 +634,7 @@ export default function App() {
+             </div>
+ 
+             {/* Right Cluster: Upgrades & Utility Controls */}
+-            <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
++            <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
+               <button
+                 type="button"
+                 onClick={(e) => {
+@@ -677,7 +698,7 @@ export default function App() {
+                 }}
+                 className="pixel-btn pixel-box-sm shrink-0 bg-[#4c1d95] px-2 py-1 font-pixel text-[10px] text-white hover:bg-[#5b21b6]"
+                 aria-label="Restart Shift"
+-                title="Restart [R]"
++                title="Restart"
+               >
+                 RESTART
+               </button>
+@@ -702,9 +723,9 @@ export default function App() {
+             />
+ 
+             {/* Upper Shop Room Area (Left Window & Gather Button, Center Door & Customer, Right Wooden Shelf) */}
+-            <div className="relative z-10 grid flex-1 grid-cols-1 gap-6 px-6 pt-5 lg:grid-cols-12">
++            <div className="relative z-10 grid flex-1 grid-cols-1 gap-3 px-3 pt-3 sm:gap-6 sm:px-6 sm:pt-5 wide:grid-cols-12 short:gap-3 short:pt-2">
+               {/* LEFT ZONE (Cols 1-4): "GATHER INGREDIENTS" Pixel Pill + Sunny Window with Yellow Curtains */}
+-              <div className="flex flex-col items-start justify-between lg:col-span-4">
++              <div className="flex flex-col items-start justify-between wide:col-span-4">
+                 {/* Top-Left Pixel Pill Button: GATHER INGREDIENTS (Matches reference!) */}
+                 <button
+                   type="button"
+@@ -722,8 +743,8 @@ export default function App() {
+                 </button>
+ 
+                 {/* Sunny Shop Window with Golden Pixel Curtains (Matches reference!) */}
+-                <div className="flex w-full flex-col lg:flex-1 lg:justify-center">
+-                  <div className="my-4 self-center lg:my-0 lg:self-start lg:ml-32">
++                <div className="hidden w-full flex-col wide:flex wide:flex-1 wide:justify-center short:hidden">
++                  <div className="my-4 self-center wide:my-0 wide:self-start xl:ml-32">
+                     <button
+                       type="button"
+                       onClick={() => {
+@@ -760,10 +781,10 @@ export default function App() {
+               </div>
+ 
+               {/* CENTER ZONE (Cols 5-8): Wooden Arched Door + Quirky Customer at Counter */}
+-              <div className="flex flex-col items-center justify-end lg:col-span-4">
++              <div className="flex flex-col items-center justify-end wide:col-span-4">
+                 <div className="relative flex flex-col items-center">
+                   {/* Arched Wooden Shop Door Behind Customer (Matches Reference Image!) */}
+-                  <div className="relative flex h-72 w-52 flex-col justify-between rounded-t-full border-8 border-[#181020] bg-[#75452f] pt-10 shadow-[0_8px_0_rgba(24,16,32,0.35),inset_0_0_0_4px_#b77a4b,inset_0_0_24px_rgba(24,16,32,0.55)] sm:h-80 sm:w-56">
++                  <div className="relative flex h-56 w-44 flex-col justify-between rounded-t-full border-8 border-[#181020] bg-[#75452f] pt-10 shadow-[0_8px_0_rgba(24,16,32,0.35),inset_0_0_0_4px_#b77a4b,inset_0_0_24px_rgba(24,16,32,0.55)] sm:h-80 sm:w-56 short:h-52 short:w-40">
+                     {/* Vertical Wood Plank Lines */}
+                     <div
+                       className="absolute inset-0 opacity-30"
+@@ -801,7 +822,7 @@ export default function App() {
+                       <CustomerSprite
+                         ailmentState={currentCustomer.ailmentState}
+                         cured={customerCured}
+-                        className="h-52 w-48 drop-shadow-[0_4px_0_rgba(24,16,32,0.5)] sm:h-60 sm:w-56"
++                        className="h-40 w-36 drop-shadow-[0_4px_0_rgba(24,16,32,0.5)] sm:h-60 sm:w-56 short:h-36 short:w-32"
+                       />
+                     </div>
+                   </div>
+@@ -841,13 +862,13 @@ export default function App() {
+               </div>
+ 
+               {/* RIGHT ZONE (Cols 9-12): Tall Wooden Apothecary Shelf with Spellbook & Ingredients */}
+-              <div className="flex flex-col justify-end lg:col-span-4">
++              <div className="flex flex-col justify-end wide:col-span-4">
+                 <div className="pixel-box border-4 border-[#181020] bg-[#9c6644] p-3">
+                   {/* Top Wooden Crown Molding */}
+-                  <div className="mb-2 h-4 w-full border-2 border-[#181020] bg-[#b07d56]" />
++                  <div className="mb-2 hidden h-4 w-full border-2 border-[#181020] bg-[#b07d56] sm:block short:hidden" />
+ 
+                   {/* SHELF 1: SPELLBOOK COMPARTMENT */}
+-                  <div className="relative flex flex-col items-center justify-center border-4 border-[#181020] bg-[#36221c] p-4">
++                  <div className="relative flex flex-col items-center justify-center border-4 border-[#181020] bg-[#36221c] p-2 sm:p-4 short:p-1">
+                     <button
+                       type="button"
+                       onClick={() => {
+@@ -857,7 +878,7 @@ export default function App() {
+                       }}
+                       className="group flex flex-col items-center focus:outline-none"
+                     >
+-                      <SpellbookSprite className="h-20 w-20 transition-transform group-hover:scale-105" />
++                      <SpellbookSprite className="h-12 w-12 sm:h-20 sm:w-20 short:h-10 short:w-10 transition-transform group-hover:scale-105" />
+                       <span className="pixel-box-sm -mt-2 bg-white px-3 py-1 font-pixel text-xs font-bold text-[#181020] group-hover:bg-[#fef08a]">
+                         SPELLBOOK
+                       </span>
+@@ -865,14 +886,14 @@ export default function App() {
+                   </div>
+ 
+                   {/* Wooden Plank Banner: INGREDIENTS */}
+-                  <div className="my-2 flex justify-center">
++                  <div className="my-2 flex justify-center short:hidden">
+                     <div className="pixel-box-sm border-2 border-[#181020] bg-[#d4a373] px-6 py-1 font-pixel text-xs font-bold tracking-wider text-[#181020]">
+                       INGREDIENTS
+                     </div>
+                   </div>
+ 
+                   {/* SHELF 2: ICE BERRY VIAL & MOONWATER FLASK */}
+-                  <div className="grid grid-cols-2 gap-2 border-4 border-[#181020] bg-[#36221c] p-3">
++                  <div className="grid grid-cols-2 gap-2 border-4 border-[#181020] bg-[#36221c] p-2 sm:p-3 short:p-1">
+                     {(['ice_berry', 'moonwater'] as IngredientId[]).map((id) => {
+                       const count = inventory[id] || 0;
+                       const neededCount = currentRecipe.ingredients[id] || 0;
+@@ -888,7 +909,7 @@ export default function App() {
+                         >
+                           <IngredientSprite
+                             id={id}
+-                            className="h-14 w-14 transition-transform group-hover:scale-105"
++                            className="h-10 w-10 sm:h-14 sm:w-14 short:h-8 short:w-8 transition-transform group-hover:scale-105"
+                           />
+                           <span className="mt-1 font-pixel text-[11px] text-amber-100">
+                             {INGREDIENTS[id].name}
+@@ -908,10 +929,10 @@ export default function App() {
+                   </div>
+ 
+                   {/* Middle Shelf Divider */}
+-                  <div className="my-2 h-3 w-full border-2 border-[#181020] bg-[#b07d56]" />
++                  <div className="my-2 h-3 w-full short:my-1 short:h-1 border-2 border-[#181020] bg-[#b07d56]" />
+ 
+                   {/* SHELF 3: MANDRAKE ESSENCE & SPARKLING DRAGON SCALE */}
+-                  <div className="grid grid-cols-2 gap-2 border-4 border-[#181020] bg-[#36221c] p-3">
++                  <div className="grid grid-cols-2 gap-2 border-4 border-[#181020] bg-[#36221c] p-2 sm:p-3 short:p-1">
+                     {(['mandrake_root', 'dragon_scale'] as IngredientId[]).map((id) => {
+                       const count = inventory[id] || 0;
+                       const neededCount = currentRecipe.ingredients[id] || 0;
+@@ -934,7 +955,7 @@ export default function App() {
+                         >
+                           <IngredientSprite
+                             id={id}
+-                            className="h-14 w-14 transition-transform group-hover:scale-105"
++                            className="h-10 w-10 sm:h-14 sm:w-14 short:h-8 short:w-8 transition-transform group-hover:scale-105"
+                           />
+                           <span className="mt-1 font-pixel text-[11px] text-amber-100">
+                             {INGREDIENTS[id].name}
+@@ -961,10 +982,10 @@ export default function App() {
+                 FOREGROUND WOODEN COUNTER, CAULDRON & RETRO DIALOG WINDOW
+                 (Matches bottom section of reference image!)
+             =================================================================== */}
+-            <div className="relative z-20 mt-2">
++            <div className="relative z-20 mt-2 short:mt-1">
+               {/* Darker Wood Wainscoting Behind Counter */}
+               <div
+-                className="h-10 w-full border-t-4 border-[#181020]"
++                className="h-4 w-full border-t-4 border-[#181020] sm:h-10 short:h-3"
+                 style={{
+                   background:
+                     'repeating-linear-gradient(0deg, #8c583a, #8c583a 10px, #6f432a 10px, #6f432a 14px)',
+@@ -973,16 +994,16 @@ export default function App() {
+ 
+               {/* Warm Light-Wood Plank Tabletop Counter */}
+               <div
+-                className="relative min-h-[215px] w-full border-t-4 border-[#181020] px-6 py-4"
++                className="relative w-full border-t-4 border-[#181020] px-3 py-3 sm:min-h-[215px] sm:px-6 sm:py-4 short:min-h-0 short:py-2"
+                 style={{
+                   background:
+                     'repeating-linear-gradient(0deg, #deb887, #deb887 22px, #cfa36e 22px, #cfa36e 26px)',
+                 }}
+               >
+-                <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-6 lg:grid-cols-12">
++                <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-3 sm:gap-6 wide:grid-cols-12">
+                   {/* BOTTOM-LEFT: BUBBLING BLACK (OR GOLDEN) CAULDRON */}
+-                  <div className="flex flex-col items-center sm:flex-row lg:col-span-5 gap-4">
+-                    <div className="relative -mt-14 shrink-0">
++                  <div className="flex items-center gap-2 sm:gap-4 wide:col-span-5">
++                    <div className="relative shrink-0 sm:-mt-14 short:mt-0">
+                       <button
+                         type="button"
+                         onClick={() => {
+@@ -1000,13 +1021,13 @@ export default function App() {
+                           isGolden={hasGoldenCauldron}
+                           isBubblingFast={readyToBrewCurrentOrder}
+                           ingredientCount={totalCauldronItems}
+-                          className="h-48 w-48 transition-transform group-hover:scale-105 sm:h-52 sm:w-52"
++                          className="h-24 w-24 transition-transform group-hover:scale-105 sm:h-52 sm:w-52 wide:h-40 wide:w-40 xl:h-52 xl:w-52 short:h-24 short:w-24"
+                         />
+                       </button>
+                     </div>
+ 
+                     {/* Cauldron Recipe & Action Readout Panel */}
+-                    <div className="pixel-box-sm flex-1 bg-[#fdf6e3] p-3 text-[#1e1b2e]">
++                    <div className="pixel-box-sm min-w-0 flex-1 bg-[#fdf6e3] p-3 text-[#1e1b2e]">
+                       <div className="flex items-center justify-between border-b border-[#d6cbb5] pb-1">
+                         <span className="font-pixel text-xs font-bold text-[#4c1d95]">
+                           {hasGoldenCauldron ? '★ GOLDEN CAULDRON' : 'IRON CAULDRON'}
+@@ -1096,7 +1117,7 @@ export default function App() {
+                   </div>
+ 
+                   {/* BOTTOM-RIGHT: RETRO DIALOG & GUIDE INSTRUCTIONS WINDOW (Matches Reference Image!) */}
+-                  <div className="lg:col-span-7">
++                  <div className="wide:col-span-7">
+                     <div className="pixel-box bg-white text-[#181020]">
+                       {/* Pink/Lavender Retro Title Bar (`GUIDE INSTRUCTIONS` in reference mockup) */}
+                       <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#f5b8e2] px-4 py-1.5">
+@@ -1129,7 +1150,7 @@ export default function App() {
+                               <strong>Status:</strong> {shopNotice}
+                             </p>
+ 
+-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
++                            <div className="flex max-w-full flex-wrap items-center gap-2">
+                               <button
+                                 type="button"
+                                 onClick={() => {
+@@ -1201,6 +1222,7 @@ export default function App() {
+       />
+ 
+       <GatherIngredientsModal
++        key={`gather-${runId}`}
+         isOpen={gatherOpen}
+         onClose={() => setGatherOpen(false)}
+         initialTargetIngredient={gatherTargetIng}
+diff --git a/src/components/CauldronStabilizeModal.tsx b/src/components/CauldronStabilizeModal.tsx
+index a18cb6c..c9a07bf 100644
+--- a/src/components/CauldronStabilizeModal.tsx
++++ b/src/components/CauldronStabilizeModal.tsx
+@@ -53,7 +53,7 @@ export const CauldronStabilizeModal: React.FC<CauldronStabilizeModalProps> = ({
+       aria-modal="true"
+       aria-labelledby="stabilize-modal-title"
+     >
+-      <div className="pixel-box w-full max-w-xl bg-[#fdf6e3] text-[#1e1b2e]">
++      <div className="pixel-box max-h-[94dvh] w-full max-w-xl overflow-y-auto bg-[#fdf6e3] text-[#1e1b2e]">
+         {/* Header */}
+         <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#4c1d95] px-5 py-3 text-white">
+           <h2 id="stabilize-modal-title" className="font-pixel text-base text-[#bef264]">
+@@ -73,12 +73,12 @@ export const CauldronStabilizeModal: React.FC<CauldronStabilizeModalProps> = ({
+           )}
+         </div>
+ 
+-        <div className="p-6 text-center space-y-5">
++        <div className="space-y-3 p-4 text-center sm:space-y-5 sm:p-6">
+           <div className="flex flex-col items-center">
+             <CauldronSprite
+               isGolden={isGoldenCauldron}
+               isBubblingFast={true}
+-              className="h-32 w-32"
++              className="h-20 w-20 sm:h-32 sm:w-32 short:hidden"
+             />
+             <p className="mt-2 font-pixel text-xs text-[#5b21b6]">
+               BREWING: {recipe.name.toUpperCase()}
+diff --git a/src/components/GatherIngredientsModal.tsx b/src/components/GatherIngredientsModal.tsx
+index 9fa54f5..4dadb34 100644
+--- a/src/components/GatherIngredientsModal.tsx
++++ b/src/components/GatherIngredientsModal.tsx
+@@ -1,4 +1,4 @@
+-import React, { useState, useEffect, useMemo } from 'react';
++import React, { useState, useEffect, useMemo, useRef } from 'react';
+ import {
+   IngredientId,
+   INGREDIENTS,
+@@ -67,7 +67,13 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+       const target =
+         initialTargetIngredient === 'burnt_scale' ? 'dragon_scale' : initialTargetIngredient;
+       setSelectedIng(target);
+-      const nextQ = pickNextQuestion(questions);
++      // Closing without answering keeps the same card and time left, so it cannot be skipped
++      const unanswered =
++        shown.current && !answeredState && questions.some((q) => q.id === currentQuestion.id);
++      shown.current = true;
++      if (unanswered) return;
++      const nextQ = pickNextQuestion(questions, recentIds.current);
++      recentIds.current = [...recentIds.current, nextQ.id].slice(-2);
+       setCurrentQuestion(nextQ);
+       setAnsweredState(null);
+       setEliminatedOptions([]);
+@@ -76,6 +82,10 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+     }
+   }, [isOpen, initialTargetIngredient]);
+ 
++  const recentIds = useRef<string[]>([]);
++  const shown = useRef(false);
++  const scroller = useRef<HTMLDivElement>(null);
++
+   // Countdown timer while question is active
+   useEffect(() => {
+     if (!isOpen || answeredState) return;
+@@ -130,7 +140,9 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+ 
+   const handleNextQuestion = () => {
+     sound.playClick();
+-    const nextQ = pickNextQuestion(questions, currentQuestion.id);
++    const nextQ = pickNextQuestion(questions, recentIds.current);
++    recentIds.current = [...recentIds.current, nextQ.id].slice(-2);
++    scroller.current?.scrollTo({ top: 0 });
+     setCurrentQuestion(nextQ);
+     setAnsweredState(null);
+     setEliminatedOptions([]);
+@@ -150,19 +162,19 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+ 
+   return (
+     <div
+-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
++      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="gather-modal-title"
+     >
+-      <div className="pixel-box relative flex max-h-[92vh] w-full max-w-4xl flex-col bg-[#fdf6e3] text-[#1e1b2e]">
++      <div className="pixel-box relative flex max-h-[94dvh] w-full max-w-4xl flex-col bg-[#fdf6e3] text-[#1e1b2e]">
+         {/* Header Bar */}
+-        <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#15803d] px-5 py-3 text-white">
++        <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#15803d] px-3 py-2 text-white sm:px-5 sm:py-3 short:py-1">
+           <div>
+-            <h2 id="gather-modal-title" className="font-pixel text-lg text-[#fef08a]">
++            <h2 id="gather-modal-title" className="font-pixel text-xs text-[#fef08a] sm:text-lg short:text-xs">
+               GREENHOUSE & MONSTER DEN — STUDY TO FORAGE
+             </h2>
+-            <p className="text-xs text-emerald-100">
++            <p className="hidden text-xs text-emerald-100 sm:block short:hidden">
+               Answer flashcards from your real-life reviewer to harvest high-quality potion ingredients!
+             </p>
+           </div>
+@@ -172,15 +184,15 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+               sound.playClick();
+               onClose();
+             }}
+-            className="pixel-btn pixel-box-sm bg-[#ef4444] px-3 py-1 font-pixel text-xs text-white hover:bg-[#dc2626]"
++            className="pixel-btn pixel-box-sm shrink-0 whitespace-nowrap bg-[#ef4444] px-3 py-1 font-pixel text-xs text-white hover:bg-[#dc2626]"
+           >
+             Back to Shop
+           </button>
+         </div>
+ 
+-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+-          {/* Step A: Choose Which Ingredient to Harvest */}
+-          <div>
++        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:gap-5 sm:p-5">
++          {/* Step A: Choose Which Ingredient to Harvest (below the question on small screens) */}
++          <div className="order-2 shrink-0 sm:order-none short:order-2">
+             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+               <span className="font-pixel text-xs text-[#15803d]">
+                 1. SELECT INGREDIENT TO HARVEST:
+@@ -206,7 +218,7 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+               )}
+             </div>
+ 
+-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
++            <div className="grid grid-cols-4 gap-2 sm:gap-3">
+               {HARVESTABLE_IDS.map((id) => {
+                 const def = INGREDIENTS[id];
+                 const isSelected = selectedIng === id;
+@@ -218,18 +230,18 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+                       sound.playClick();
+                       setSelectedIng(id);
+                     }}
+-                    className={`pixel-btn pixel-box-sm flex items-center gap-3 p-3 text-left ${
++                    className={`pixel-btn pixel-box-sm flex flex-col items-center gap-1 p-2 text-center md:flex-row md:gap-3 md:p-3 md:text-left ${
+                       isSelected
+                         ? 'bg-[#dcfce7] ring-2 ring-[#15803d]'
+                         : 'bg-white hover:bg-[#f8fafc]'
+                     }`}
+                   >
+-                    <IngredientSprite id={id} className="h-11 w-11 shrink-0" />
++                    <IngredientSprite id={id} className="h-8 w-8 shrink-0 md:h-11 md:w-11" />
+                     <div className="min-w-0">
+-                      <div className="font-pixel text-xs text-[#1e1b2e] truncate">
++                      <div className="font-pixel text-[10px] leading-tight text-[#1e1b2e] md:text-xs">
+                         {def.name}
+                       </div>
+-                      <div className="text-[11px] text-[#4a3f5c]">{def.zone}</div>
++                      <div className="hidden text-[11px] text-[#4a3f5c] md:block">{def.zone}</div>
+                       <div className="font-mono-tabular text-xs font-bold text-[#15803d]">
+                         Owned: {inventory[id] || 0}
+                       </div>
+@@ -241,9 +253,9 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+           </div>
+ 
+           {/* Step B: Flashcard Quiz Arena */}
+-          <div className="pixel-box-sm bg-white p-5">
+-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#e5dec9] pb-3">
+-              <div className="flex flex-wrap items-center gap-2 text-xs">
++          <div className="pixel-box-sm order-1 shrink-0 bg-white p-3 sm:order-none sm:p-5 short:order-1">
++            <div className="flex flex-wrap items-center justify-between gap-x-2 border-b-2 border-[#e5dec9] pb-1 sm:gap-2 sm:pb-3">
++              <div className="flex flex-wrap items-center gap-x-2 text-[10px] sm:text-xs">
+                 <span className="font-pixel text-[#5b21b6]">
+                   FORAGING: {ingDef.name.toUpperCase()} ({ingDef.zone})
+                 </span>
+@@ -269,14 +281,14 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+             </div>
+ 
+             {/* Question Text */}
+-            <div className="my-4">
+-              <p className="text-base font-bold leading-snug text-[#1e1b2e] md:text-lg">
++            <div className="my-2 sm:my-4 short:my-1">
++              <p className="text-sm font-bold leading-snug text-[#1e1b2e] sm:text-base md:text-lg">
+                 {currentQuestion.question}
+               </p>
+             </div>
+ 
+             {/* Optional Hint Owl Whisper */}
+-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
++            <div className={`mb-2 flex-wrap items-center justify-between gap-3 sm:mb-4 ${hasHintOwl ? 'flex' : 'hidden sm:flex short:hidden'}`}>
+               {hasHintOwl ? (
+                 <div className="flex items-center gap-3">
+                   <HintOwlSprite className="h-10 w-10" />
+@@ -303,7 +315,7 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+             </div>
+ 
+             {/* Answer Choices */}
+-            <div className="grid grid-cols-1 gap-2.5">
++            <div className="grid grid-cols-1 gap-2 sm:gap-2.5 short:grid-cols-2">
+               {displayOptions.map((option, idx) => {
+                 const isEliminated = eliminatedOptions.includes(option);
+                 const isCorrectOption = option === currentQuestion.correctAnswer;
+@@ -328,7 +340,7 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
+                     type="button"
+                     disabled={Boolean(answeredState) || isEliminated}
+                     onClick={() => handleSelectAnswer(option)}
+-                    className={`pixel-btn pixel-box-sm flex items-center gap-3 px-4 py-3 text-left text-sm font-semibold ${btnStyle}`}
++                    className={`pixel-btn pixel-box-sm flex items-center gap-3 px-3 py-1.5 text-left text-xs font-semibold sm:text-sm sm:px-4 sm:py-3 short:py-1 ${btnStyle}`}
+                   >
+                     <span className="font-pixel text-xs text-[#5b21b6]">
+                       {String.fromCharCode(65 + idx)}.
+diff --git a/src/components/SpellbookModal.tsx b/src/components/SpellbookModal.tsx
+index c40d3cd..df85cde 100644
+--- a/src/components/SpellbookModal.tsx
++++ b/src/components/SpellbookModal.tsx
+@@ -1,4 +1,4 @@
+-import React, { useState } from 'react';
++import React, { useState, useEffect } from 'react';
+ import {
+   IngredientId,
+   INGREDIENTS,
+@@ -7,6 +7,7 @@ import {
+   PotionRecipe,
+   StudyQuestion,
+   parseReviewerText,
++  makeHint,
+ } from '../game/rules';
+ import { IngredientSprite, SpellbookSprite } from './PixelSprites';
+ import { sound } from '../utils/sound';
+@@ -57,6 +58,11 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
+   const [rawImportText, setRawImportText] = useState('');
+   const [importStatus, setImportStatus] = useState('');
+ 
++  // Open on the tab that was asked for, not the one used last time
++  useEffect(() => {
++    if (isOpen) setTab(initialTab);
++  }, [isOpen, initialTab]);
++
+   if (!isOpen) return null;
+ 
+   const handleAddCardSubmit = (e: React.FormEvent) => {
+@@ -73,6 +79,9 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
+     const w2 = wrong2.trim() || 'Only applies at compile time';
+     const w3 = 'Does not affect runtime state';
+ 
++    // A blank fact is generated here, so the True/False label always matches its text
++    const autoTrue = Math.random() < 0.5;
++
+     const newCard: StudyQuestion = {
+       id: `user_card_${Date.now()}`,
+       subject: activeSubject,
+@@ -81,9 +90,9 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
+       options: [correctAns.trim(), w1, w2, w3],
+       tfStatement:
+         tfStmt.trim() ||
+-        `For "${qText.trim()}", the correct answer is "${correctAns.trim()}".`,
+-      tfAnswer: tfBool,
+-      hint: `Starts with "${correctAns.trim().slice(0, 10)}..."`,
++        `For "${qText.trim()}", the correct answer is "${autoTrue ? correctAns.trim() : w1}".`,
++      tfAnswer: tfStmt.trim() ? tfBool : autoTrue,
++      hint: makeHint(correctAns),
+       wrongCount: 0,
+       correctCount: 0,
+       masteryStreak: 0,
+@@ -149,7 +158,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
+               <h2 id="spellbook-modal-title" className="font-pixel text-lg tracking-wide text-[#fde047]">
+                 ALCHEMIST SPELLBOOK & STUDY REVIEWER
+               </h2>
+-              <p className="text-xs text-purple-200">
++              <p className="text-xs text-purple-200 short:hidden">
+                 Active Deck: {activeSubject} · {questions.length} Flashcards · {needsPracticeCount} Needs Practice
+               </p>
+             </div>
+@@ -168,7 +177,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
+         </div>
+ 
+         {/* Navigation Tabs */}
+-        <div className="flex gap-2 border-b-4 border-[#181020] bg-[#e6d5b8] px-5 py-2.5">
++        <div className="flex flex-wrap gap-2 border-b-4 border-[#181020] bg-[#e6d5b8] px-3 py-2.5 sm:px-5">
+           <button
+             type="button"
+             onClick={() => {
+@@ -214,7 +223,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
+         </div>
+ 
+         {/* Modal Body */}
+-        <div className="flex-1 overflow-y-auto p-6">
++        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
+           {tab === 'recipes' && (
+             <div className="space-y-4">
+               <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+diff --git a/src/components/UpgradesModal.tsx b/src/components/UpgradesModal.tsx
+index b48eea9..ee7a297 100644
+--- a/src/components/UpgradesModal.tsx
++++ b/src/components/UpgradesModal.tsx
+@@ -29,12 +29,12 @@ export const UpgradesModal: React.FC<UpgradesModalProps> = ({
+     >
+       <div className="pixel-box flex max-h-[90vh] w-full max-w-3xl flex-col bg-[#fdf6e3] text-[#1e1b2e]">
+         {/* Header */}
+-        <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#b45309] px-5 py-3 text-white">
++        <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#b45309] px-3 py-2 sm:px-5 sm:py-3 text-white">
+           <div>
+             <h2 id="upgrades-modal-title" className="font-pixel text-lg text-[#fef08a]">
+               ALCHEMIST GUILD SHOP UPGRADES
+             </h2>
+-            <p className="text-xs text-amber-100">
++            <p className="hidden text-xs text-amber-100 sm:block short:hidden">
+               Spend gold coins from happy customers on magical tools that help you study & brew!
+             </p>
+           </div>
+@@ -57,7 +57,7 @@ export const UpgradesModal: React.FC<UpgradesModalProps> = ({
+         </div>
+ 
+         {/* Upgrades Grid */}
+-        <div className="grid grid-cols-1 gap-4 overflow-y-auto p-6 md:grid-cols-2">
++        <div className="grid grid-cols-1 gap-4 min-h-0 overflow-y-auto p-3 sm:p-6 md:grid-cols-2">
+           {SHOP_UPGRADES.map((upg) => {
+             const isOwned = ownedUpgrades.includes(upg.id);
+             const canAfford = gold >= upg.cost;
+diff --git a/src/game/rules.test.ts b/src/game/rules.test.ts
+index da27b45..648605c 100644
+--- a/src/game/rules.test.ts
++++ b/src/game/rules.test.ts
+@@ -66,3 +66,35 @@ test('parseReviewerText parses pipe and comma separated flashcards into StudyQue
+   assert.equal(questions[0].options.length, 4);
+   assert.equal(questions[0].correctAnswer, 'The ability of different objects to respond to the same method call');
+ });
++
++test('import keeps commas inside questions and answers', () => {
++  const [a, b, c] = parseReviewerText(
++    'In Java, which keyword stops inheritance?, final\n"Name two, please","a, b"\nPrimary colors? | red, blue, yellow'
++  );
++  assert.equal(a.question, 'In Java, which keyword stops inheritance?');
++  assert.equal(a.correctAnswer, 'final');
++  assert.equal(b.correctAnswer, 'a, b');
++  assert.equal(c.correctAnswer, 'red, blue, yellow');
++});
++
++test('imported True/False checks are mixed and match their text', () => {
++  const cards = parseReviewerText('Q one | alpha\nQ two | beta\nQ three | gamma\nQ four | delta');
++  assert.equal(cards.filter((c) => c.tfAnswer).length, 2);
++  for (const c of cards) {
++    assert.equal(c.tfStatement.includes(`"${c.correctAnswer}"`), c.tfAnswer);
++  }
++});
++
++test('hint never shows the whole answer', () => {
++  const [card] = parseReviewerText('Parent keyword? | super');
++  assert.ok(!card.hint.includes('super'));
++});
++
++test('two missed cards do not crowd out the rest of the deck', () => {
++  let deck = structuredClone(PRESET_DECKS.cs_oop.questions);
++  deck = recordQuestionOutcome(deck, 'cs_1', false);
++  deck = recordQuestionOutcome(deck, 'cs_2', false);
++  const recent: string[] = [];
++  for (let n = 0; n < 6; n++) recent.push(pickNextQuestion(deck, recent).id);
++  assert.ok(new Set(recent).size >= 3);
++});
+diff --git a/src/game/rules.ts b/src/game/rules.ts
+index d973320..3b5af46 100644
+--- a/src/game/rules.ts
++++ b/src/game/rules.ts
+@@ -278,8 +278,8 @@ export const PRESET_DECKS: Record<string, { title: string; subject: string; ques
+           'O(n!)',
+           'O(1) worst-case always',
+         ],
+-        tfStatement: 'Halving the search space at each tree level results in logarithmic O(log n) lookup time.',
+-        tfAnswer: true,
++        tfStatement: 'Searching a balanced Binary Search Tree takes O(n^2) time.',
++        tfAnswer: false,
+         hint: 'Each comparison cuts the remaining subtree roughly in half.',
+         wrongCount: 0,
+         correctCount: 0,
+@@ -316,8 +316,8 @@ export const PRESET_DECKS: Record<string, { title: string; subject: string; ques
+           'Min-Heap',
+           'Adjacency Matrix',
+         ],
+-        tfStatement: 'Function call frames are managed using a LIFO Call Stack.',
+-        tfAnswer: true,
++        tfStatement: 'Function call frames are managed first-in, first-out, like a queue.',
++        tfAnswer: false,
+         hint: 'Think of a stack of potion plates: the last one placed on top is the first one removed.',
+         wrongCount: 0,
+         correctCount: 0,
+@@ -341,8 +341,8 @@ export const PRESET_DECKS: Record<string, { title: string; subject: string; ques
+           'Lysosome',
+           'Smooth Endoplasmic Reticulum',
+         ],
+-        tfStatement: 'Mitochondria contain their own circular DNA and double membrane.',
+-        tfAnswer: true,
++        tfStatement: 'Mitochondria have no DNA of their own.',
++        tfAnswer: false,
+         hint: 'Known as the powerhouse of the eukaryotic cell.',
+         wrongCount: 0,
+         correctCount: 0,
+@@ -379,8 +379,8 @@ export const PRESET_DECKS: Record<string, { title: string; subject: string; ques
+           'Pumps sodium and potassium ions across the axon membrane.',
+           'Stores starch granules inside plant plastids.',
+         ],
+-        tfStatement: 'Ribosomes translate mRNA codons into polypeptide amino acid chains.',
+-        tfAnswer: true,
++        tfStatement: 'Ribosomes build proteins directly from DNA, without using mRNA.',
++        tfAnswer: false,
+         hint: 'The "m" stands for Messenger.',
+         wrongCount: 0,
+         correctCount: 0,
+@@ -408,7 +408,7 @@ export function createInitialInventory(): Record<IngredientId, number> {
+  */
+ export function pickNextQuestion(
+   questions: StudyQuestion[],
+-  lastQuestionId?: string
++  recentIds: string | string[] = []
+ ): StudyQuestion {
+   if (questions.length === 0) {
+     return PRESET_DECKS.cs_oop.questions[0];
+@@ -417,8 +417,9 @@ export function pickNextQuestion(
+     return questions[0];
+   }
+ 
+-  // Filter out the immediate last question if there are other needsPractice cards or options
+-  const candidates = questions.filter((q) => q.id !== lastQuestionId);
++  // Skip the last two cards shown, so two missed cards cannot crowd out the rest of the deck
++  const skip = ([] as string[]).concat(recentIds).slice(-Math.min(2, questions.length - 1));
++  const candidates = questions.filter((q) => !skip.includes(q.id));
+   const pool = candidates.length > 0 ? candidates : questions;
+ 
+   // Sort by priority score: needsPractice (+100), wrongCount * 30, minus masteryStreak * 15
+@@ -499,6 +500,37 @@ export function calculateOrderPayout(
+   return Math.round(baseGold * starMultiplier * cauldronMultiplier);
+ }
+ 
++/** A clue that never shows the whole answer. */
++export function makeHint(answer: string): string {
++  const words = answer.trim().split(/\s+/).length;
++  const length = words > 1 ? `${words} words` : `${answer.trim().length} characters`;
++  return answer.trim().length > 1
++    ? `Starts with "${answer.trim()[0]}" and is ${length} long.`
++    : 'The answer is very short.';
++}
++
++/** Splits one reviewer line into question and answer. Commas inside the question are kept. */
++export function splitReviewerLine(line: string): string[] {
++  for (const sep of ['|', '\t']) {
++    const i = line.indexOf(sep);
++    if (i >= 0) return [line.slice(0, i).trim(), line.slice(i + 1).trim()];
++  }
++  // Quoted CSV: "question","answer"
++  const quoted = line.match(/^"((?:[^"]|"")*)"\s*,\s*(.*)$/);
++  if (quoted) {
++    const answer = quoted[2].replace(/^"(.*)"$/, '$1');
++    return [quoted[1], answer].map((s) => s.replace(/""/g, '"').trim());
++  }
++  // Prefer the separator right after the question mark
++  const afterMark = line.match(/^(.*?\?)\s*(?:,| - )\s*(.+)$/);
++  if (afterMark) return [afterMark[1].trim(), afterMark[2].trim()];
++  for (const sep of [',', ' - ']) {
++    const i = line.indexOf(sep);
++    if (i >= 0) return [line.slice(0, i).trim(), line.slice(i + sep.length).trim()];
++  }
++  return [];
++}
++
+ /**
+  * Parses user-uploaded or pasted Reviewer text/CSV lines into StudyQuestion items.
+  * Accepts lines formatted as:
+@@ -518,18 +550,7 @@ export function parseReviewerText(
+   const parsedPairs: { question: string; answer: string }[] = [];
+ 
+   for (const line of lines) {
+-    let parts: string[] = [];
+-    if (line.includes('|')) {
+-      parts = line.split('|').map((s) => s.trim());
+-    } else if (line.includes('\t')) {
+-      parts = line.split('\t').map((s) => s.trim());
+-    } else if (line.includes(',')) {
+-      const idx = line.indexOf(',');
+-      parts = [line.slice(0, idx).trim(), line.slice(idx + 1).trim()];
+-    } else if (line.includes(' - ')) {
+-      const idx = line.indexOf(' - ');
+-      parts = [line.slice(0, idx).trim(), line.slice(idx + 3).trim()];
+-    }
++    const parts = splitReviewerLine(line);
+ 
+     if (parts.length >= 2 && parts[0].length >= 3 && parts[1].length >= 1) {
+       // Skip header rows like "Question,Answer"
+@@ -554,6 +575,9 @@ export function parseReviewerText(
+     'An unindexed pointer reference in global heap storage.',
+   ];
+ 
++  // Half of the True/False checks are false; the random start hides which half
++  const offset = Math.random() < 0.5 ? 0 : 1;
++
+   return parsedPairs.map((pair, idx) => {
+     const otherAnswers = parsedPairs
+       .filter((_, i) => i !== idx)
+@@ -573,6 +597,8 @@ export function parseReviewerText(
+ 
+     const options = [pair.answer, ...distractors.slice(0, 3)];
+     const cleanQ = pair.question.replace(/\?$/, '');
++    const tfAnswer = (idx + offset) % 2 === 0;
++    const shownAnswer = tfAnswer ? pair.answer : distractors[0];
+ 
+     return {
+       id: `custom_${Date.now()}_${idx}`,
+@@ -580,9 +606,9 @@ export function parseReviewerText(
+       question: pair.question.endsWith('?') ? pair.question : `${pair.question}?`,
+       correctAnswer: pair.answer,
+       options,
+-      tfStatement: `Regarding "${cleanQ}": The correct answer is "${pair.answer}".`,
+-      tfAnswer: true,
+-      hint: `Starts with "${pair.answer.slice(0, Math.min(12, pair.answer.length))}..."`,
++      tfStatement: `Regarding "${cleanQ}": The correct answer is "${shownAnswer}".`,
++      tfAnswer,
++      hint: makeHint(pair.answer),
+       wrongCount: 0,
+       correctCount: 0,
+       masteryStreak: 0,
+diff --git a/src/index.css b/src/index.css
+index 0ceb2f5..dddd096 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -83,3 +83,20 @@
+ .animate-flame {
+   animation: flickerFlame 0.65s ease-in-out infinite;
+ }
++
++/* Side-by-side layout: desktops, laptops and sideways phones */
++@custom-variant wide {
++  @media (min-width: 1024px), (min-width: 640px) and (orientation: landscape) {
++    @slot;
++  }
++}
++/* Very short screens, such as a sideways phone */
++@custom-variant short (@media (max-height: 500px));
++
++/* Finger-sized buttons on touch screens */
++@media (pointer: coarse) {
++  .pixel-btn {
++    min-height: 40px;
++    min-width: 40px;
++  }
++}
+diff --git a/src/utils/storage.ts b/src/utils/storage.ts
+new file mode 100644
+index 0000000..07e1135
+--- /dev/null
++++ b/src/utils/storage.ts
+@@ -0,0 +1,29 @@
++import type { StudyQuestion } from '../game/rules';
++
++const KEY = 'alchenotes.deck.v1';
++
++export const isUserCard = (q: StudyQuestion) => /^(custom|user_card)_/.test(q.id);
++
++export function loadDeck(): { subject: string; questions: StudyQuestion[] } | null {
++  try {
++    const data = JSON.parse(localStorage.getItem(KEY) ?? 'null');
++    const valid =
++      typeof data?.subject === 'string' &&
++      Array.isArray(data.questions) &&
++      data.questions.length > 0 &&
++      data.questions.every(
++        (q: StudyQuestion) => q && typeof q.question === 'string' && Array.isArray(q.options)
++      );
++    return valid ? data : null;
++  } catch {
++    return null;
++  }
++}
++
++export function saveDeck(subject: string, questions: StudyQuestion[]): void {
++  try {
++    localStorage.setItem(KEY, JSON.stringify({ subject, questions }));
++  } catch {
++    // Storage can be blocked or full; the game still works without saving
++  }
++}
+diff --git a/src/utils/useShopScale.ts b/src/utils/useShopScale.ts
+new file mode 100644
+index 0000000..5e2e1e5
+--- /dev/null
++++ b/src/utils/useShopScale.ts
+@@ -0,0 +1,19 @@
++import { useEffect, useState } from 'react';
++
++/** Shrinks or enlarges the shop so it fits wide screens. Narrow upright screens stay at 1. */
++function shopScale(): number {
++  const { innerWidth: w, innerHeight: h } = window;
++  const wide = w >= 1024 || (w >= 640 && w > h);
++  if (!wide) return 1;
++  return Math.min(1.6, Math.max(0.65, Math.min(w / 1280, h / 900)));
++}
++
++export function useShopScale(): number {
++  const [scale, setScale] = useState(shopScale);
++  useEffect(() => {
++    const update = () => setScale(shopScale());
++    window.addEventListener('resize', update);
++    return () => window.removeEventListener('resize', update);
++  }, []);
++  return scale;
++}

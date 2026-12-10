@@ -278,8 +278,8 @@ export const PRESET_DECKS: Record<string, { title: string; subject: string; ques
           'O(n!)',
           'O(1) worst-case always',
         ],
-        tfStatement: 'Halving the search space at each tree level results in logarithmic O(log n) lookup time.',
-        tfAnswer: true,
+        tfStatement: 'Searching a balanced Binary Search Tree takes O(n^2) time.',
+        tfAnswer: false,
         hint: 'Each comparison cuts the remaining subtree roughly in half.',
         wrongCount: 0,
         correctCount: 0,
@@ -316,8 +316,8 @@ export const PRESET_DECKS: Record<string, { title: string; subject: string; ques
           'Min-Heap',
           'Adjacency Matrix',
         ],
-        tfStatement: 'Function call frames are managed using a LIFO Call Stack.',
-        tfAnswer: true,
+        tfStatement: 'Function call frames are managed first-in, first-out, like a queue.',
+        tfAnswer: false,
         hint: 'Think of a stack of potion plates: the last one placed on top is the first one removed.',
         wrongCount: 0,
         correctCount: 0,
@@ -341,8 +341,8 @@ export const PRESET_DECKS: Record<string, { title: string; subject: string; ques
           'Lysosome',
           'Smooth Endoplasmic Reticulum',
         ],
-        tfStatement: 'Mitochondria contain their own circular DNA and double membrane.',
-        tfAnswer: true,
+        tfStatement: 'Mitochondria have no DNA of their own.',
+        tfAnswer: false,
         hint: 'Known as the powerhouse of the eukaryotic cell.',
         wrongCount: 0,
         correctCount: 0,
@@ -379,8 +379,8 @@ export const PRESET_DECKS: Record<string, { title: string; subject: string; ques
           'Pumps sodium and potassium ions across the axon membrane.',
           'Stores starch granules inside plant plastids.',
         ],
-        tfStatement: 'Ribosomes translate mRNA codons into polypeptide amino acid chains.',
-        tfAnswer: true,
+        tfStatement: 'Ribosomes build proteins directly from DNA, without using mRNA.',
+        tfAnswer: false,
         hint: 'The "m" stands for Messenger.',
         wrongCount: 0,
         correctCount: 0,
@@ -408,7 +408,7 @@ export function createInitialInventory(): Record<IngredientId, number> {
  */
 export function pickNextQuestion(
   questions: StudyQuestion[],
-  lastQuestionId?: string
+  recentIds: string | string[] = []
 ): StudyQuestion {
   if (questions.length === 0) {
     return PRESET_DECKS.cs_oop.questions[0];
@@ -417,8 +417,9 @@ export function pickNextQuestion(
     return questions[0];
   }
 
-  // Filter out the immediate last question if there are other needsPractice cards or options
-  const candidates = questions.filter((q) => q.id !== lastQuestionId);
+  // Skip the last two cards shown, so two missed cards cannot crowd out the rest of the deck
+  const skip = ([] as string[]).concat(recentIds).slice(-Math.min(2, questions.length - 1));
+  const candidates = questions.filter((q) => !skip.includes(q.id));
   const pool = candidates.length > 0 ? candidates : questions;
 
   // Sort by priority score: needsPractice (+100), wrongCount * 30, minus masteryStreak * 15
@@ -499,6 +500,37 @@ export function calculateOrderPayout(
   return Math.round(baseGold * starMultiplier * cauldronMultiplier);
 }
 
+/** A clue that never shows the whole answer. */
+export function makeHint(answer: string): string {
+  const words = answer.trim().split(/\s+/).length;
+  const length = words > 1 ? `${words} words` : `${answer.trim().length} characters`;
+  return answer.trim().length > 1
+    ? `Starts with "${answer.trim()[0]}" and is ${length} long.`
+    : 'The answer is very short.';
+}
+
+/** Splits one reviewer line into question and answer. Commas inside the question are kept. */
+export function splitReviewerLine(line: string): string[] {
+  for (const sep of ['|', '\t']) {
+    const i = line.indexOf(sep);
+    if (i >= 0) return [line.slice(0, i).trim(), line.slice(i + 1).trim()];
+  }
+  // Quoted CSV: "question","answer"
+  const quoted = line.match(/^"((?:[^"]|"")*)"\s*,\s*(.*)$/);
+  if (quoted) {
+    const answer = quoted[2].replace(/^"(.*)"$/, '$1');
+    return [quoted[1], answer].map((s) => s.replace(/""/g, '"').trim());
+  }
+  // Prefer the separator right after the question mark
+  const afterMark = line.match(/^(.*?\?)\s*(?:,| - )\s*(.+)$/);
+  if (afterMark) return [afterMark[1].trim(), afterMark[2].trim()];
+  for (const sep of [',', ' - ']) {
+    const i = line.indexOf(sep);
+    if (i >= 0) return [line.slice(0, i).trim(), line.slice(i + sep.length).trim()];
+  }
+  return [];
+}
+
 /**
  * Parses user-uploaded or pasted Reviewer text/CSV lines into StudyQuestion items.
  * Accepts lines formatted as:
@@ -518,18 +550,7 @@ export function parseReviewerText(
   const parsedPairs: { question: string; answer: string }[] = [];
 
   for (const line of lines) {
-    let parts: string[] = [];
-    if (line.includes('|')) {
-      parts = line.split('|').map((s) => s.trim());
-    } else if (line.includes('\t')) {
-      parts = line.split('\t').map((s) => s.trim());
-    } else if (line.includes(',')) {
-      const idx = line.indexOf(',');
-      parts = [line.slice(0, idx).trim(), line.slice(idx + 1).trim()];
-    } else if (line.includes(' - ')) {
-      const idx = line.indexOf(' - ');
-      parts = [line.slice(0, idx).trim(), line.slice(idx + 3).trim()];
-    }
+    const parts = splitReviewerLine(line);
 
     if (parts.length >= 2 && parts[0].length >= 3 && parts[1].length >= 1) {
       // Skip header rows like "Question,Answer"
@@ -554,6 +575,9 @@ export function parseReviewerText(
     'An unindexed pointer reference in global heap storage.',
   ];
 
+  // Half of the True/False checks are false; the random start hides which half
+  const offset = Math.random() < 0.5 ? 0 : 1;
+
   return parsedPairs.map((pair, idx) => {
     const otherAnswers = parsedPairs
       .filter((_, i) => i !== idx)
@@ -573,6 +597,8 @@ export function parseReviewerText(
 
     const options = [pair.answer, ...distractors.slice(0, 3)];
     const cleanQ = pair.question.replace(/\?$/, '');
+    const tfAnswer = (idx + offset) % 2 === 0;
+    const shownAnswer = tfAnswer ? pair.answer : distractors[0];
 
     return {
       id: `custom_${Date.now()}_${idx}`,
@@ -580,9 +606,9 @@ export function parseReviewerText(
       question: pair.question.endsWith('?') ? pair.question : `${pair.question}?`,
       correctAnswer: pair.answer,
       options,
-      tfStatement: `Regarding "${cleanQ}": The correct answer is "${pair.answer}".`,
-      tfAnswer: true,
-      hint: `Starts with "${pair.answer.slice(0, Math.min(12, pair.answer.length))}..."`,
+      tfStatement: `Regarding "${cleanQ}": The correct answer is "${shownAnswer}".`,
+      tfAnswer,
+      hint: makeHint(pair.answer),
       wrongCount: 0,
       correctCount: 0,
       masteryStreak: 0,

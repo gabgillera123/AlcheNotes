@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   IngredientId,
   INGREDIENTS,
@@ -7,6 +7,7 @@ import {
   PotionRecipe,
   StudyQuestion,
   parseReviewerText,
+  makeHint,
 } from '../game/rules';
 import { IngredientSprite, SpellbookSprite } from './PixelSprites';
 import { sound } from '../utils/sound';
@@ -57,6 +58,11 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
   const [rawImportText, setRawImportText] = useState('');
   const [importStatus, setImportStatus] = useState('');
 
+  // Open on the tab that was asked for, not the one used last time
+  useEffect(() => {
+    if (isOpen) setTab(initialTab);
+  }, [isOpen, initialTab]);
+
   if (!isOpen) return null;
 
   const handleAddCardSubmit = (e: React.FormEvent) => {
@@ -73,6 +79,9 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
     const w2 = wrong2.trim() || 'Only applies at compile time';
     const w3 = 'Does not affect runtime state';
 
+    // A blank fact is generated here, so the True/False label always matches its text
+    const autoTrue = Math.random() < 0.5;
+
     const newCard: StudyQuestion = {
       id: `user_card_${Date.now()}`,
       subject: activeSubject,
@@ -81,9 +90,9 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
       options: [correctAns.trim(), w1, w2, w3],
       tfStatement:
         tfStmt.trim() ||
-        `For "${qText.trim()}", the correct answer is "${correctAns.trim()}".`,
-      tfAnswer: tfBool,
-      hint: `Starts with "${correctAns.trim().slice(0, 10)}..."`,
+        `For "${qText.trim()}", the correct answer is "${autoTrue ? correctAns.trim() : w1}".`,
+      tfAnswer: tfStmt.trim() ? tfBool : autoTrue,
+      hint: makeHint(correctAns),
       wrongCount: 0,
       correctCount: 0,
       masteryStreak: 0,
@@ -149,7 +158,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
               <h2 id="spellbook-modal-title" className="font-pixel text-lg tracking-wide text-[#fde047]">
                 ALCHEMIST SPELLBOOK & STUDY REVIEWER
               </h2>
-              <p className="text-xs text-purple-200">
+              <p className="text-xs text-purple-200 short:hidden">
                 Active Deck: {activeSubject} · {questions.length} Flashcards · {needsPracticeCount} Needs Practice
               </p>
             </div>
@@ -168,7 +177,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex gap-2 border-b-4 border-[#181020] bg-[#e6d5b8] px-5 py-2.5">
+        <div className="flex flex-wrap gap-2 border-b-4 border-[#181020] bg-[#e6d5b8] px-3 py-2.5 sm:px-5">
           <button
             type="button"
             onClick={() => {
@@ -214,7 +223,7 @@ export const SpellbookModal: React.FC<SpellbookModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
           {tab === 'recipes' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2">

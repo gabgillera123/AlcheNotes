@@ -53,7 +53,7 @@ export const CauldronStabilizeModal: React.FC<CauldronStabilizeModalProps> = ({
       aria-modal="true"
       aria-labelledby="stabilize-modal-title"
     >
-      <div className="pixel-box w-full max-w-xl bg-[#fdf6e3] text-[#1e1b2e]">
+      <div className="pixel-box max-h-[94dvh] w-full max-w-xl overflow-y-auto bg-[#fdf6e3] text-[#1e1b2e]">
         {/* Header */}
         <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#4c1d95] px-5 py-3 text-white">
           <h2 id="stabilize-modal-title" className="font-pixel text-base text-[#bef264]">
@@ -73,12 +73,12 @@ export const CauldronStabilizeModal: React.FC<CauldronStabilizeModalProps> = ({
           )}
         </div>
 
-        <div className="p-6 text-center space-y-5">
+        <div className="space-y-3 p-4 text-center sm:space-y-5 sm:p-6">
           <div className="flex flex-col items-center">
             <CauldronSprite
               isGolden={isGoldenCauldron}
               isBubblingFast={true}
-              className="h-32 w-32"
+              className="h-20 w-20 sm:h-32 sm:w-32 short:hidden"
             />
             <p className="mt-2 font-pixel text-xs text-[#5b21b6]">
               BREWING: {recipe.name.toUpperCase()}

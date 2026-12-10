@@ -276,18 +276,23 @@ public class QuizAlchemist extends JFrame {
                 "Which keyword is used in Java to call a superclass constructor or overridden method?",
                 "super",
                 Arrays.asList("super", "this", "extends", "instanceof"),
-                "The super() constructor call must be the first statement inside a subclass constructor.",
-                true,
+                "The super keyword refers to a subclass of the current class.",
+                false,
                 "Refers directly to the parent (super) class."
             ));
         }
 
+        private final List<String> recentIds = new ArrayList<>();
+
         @Override
         public Flashcard pickNextCard(String lastQuestionId) {
             if (cards.isEmpty()) loadDefaultJavaOopDeck();
+            // Skip the last two cards shown, so two missed cards cannot crowd out the rest
+            if (lastQuestionId != null && !recentIds.contains(lastQuestionId)) recentIds.add(lastQuestionId);
+            while (recentIds.size() > Math.min(2, cards.size() - 1)) recentIds.remove(0);
             List<Flashcard> pool = new ArrayList<>();
             for (Flashcard c : cards) {
-                if (!c.getId().equals(lastQuestionId)) pool.add(c);
+                if (!recentIds.contains(c.getId())) pool.add(c);
             }
             if (pool.isEmpty()) pool.addAll(cards);
             pool.sort((a, b) -> Integer.compare(b.getPriorityScore(), a.getPriorityScore()));
@@ -304,17 +309,35 @@ public class QuizAlchemist extends JFrame {
             }
         }
 
+        /** Splits a line into question and answer. Commas inside the question are kept. */
+        private static String[] splitLine(String line) {
+            if (line.contains("|")) return line.split("\\|", 2);
+            if (line.contains("\t")) return line.split("\t", 2);
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^\"((?:[^\"]|\"\")*)\"\\s*,\\s*\"?(.*?)\"?$").matcher(line);
+            if (m.matches()) {
+                return new String[] { m.group(1).replace("\"\"", "\""), m.group(2).replace("\"\"", "\"") };
+            }
+            m = java.util.regex.Pattern.compile("^(.*?\\?)\\s*,\\s*(.+)$").matcher(line);
+            if (m.matches()) return new String[] { m.group(1), m.group(2) };
+            return line.split(",", 2);
+        }
+
         public int importLines(List<String> lines, String newSubject) {
             List<Flashcard> imported = new ArrayList<>();
             int idx = 1;
+            int offset = new java.util.Random().nextInt(2);
             for (String raw : lines) {
                 String line = raw.trim();
                 if (line.isEmpty() || line.startsWith("#")) continue;
-                String[] parts = line.contains("|") ? line.split("\\|", 2) : line.split(",", 2);
+                String[] parts = splitLine(line);
                 if (parts.length == 2) {
                     String q = parts[0].trim();
                     String a = parts[1].trim();
                     if (q.equalsIgnoreCase("question") && a.equalsIgnoreCase("answer")) continue;
+                    // Every other True/False check is false
+                    boolean isTrue = (idx + offset) % 2 == 0;
+                    String shown = isTrue ? a : "None of the above.";
                     List<String> opts = Arrays.asList(
                         a,
                         "It only applies during static bytecode compilation.",
@@ -325,9 +348,11 @@ public class QuizAlchemist extends JFrame {
                         "custom_" + (idx++), newSubject,
                         q.endsWith("?") ? q : q + "?",
                         a, opts,
-                        "Regarding \"" + q + "\": The correct answer is \"" + a + "\".",
-                        true,
-                        "Starts with \"" + a.substring(0, Math.min(8, a.length())) + "...\""
+                        "Regarding \"" + q + "\": The correct answer is \"" + shown + "\".",
+                        isTrue,
+                        a.length() > 1
+                            ? "Starts with \"" + a.charAt(0) + "\" and is " + a.length() + " characters long."
+                            : "The answer is very short."
                     ));
                 }
             }

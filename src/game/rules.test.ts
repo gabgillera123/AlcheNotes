@@ -66,3 +66,35 @@ test('parseReviewerText parses pipe and comma separated flashcards into StudyQue
   assert.equal(questions[0].options.length, 4);
   assert.equal(questions[0].correctAnswer, 'The ability of different objects to respond to the same method call');
 });
+
+test('import keeps commas inside questions and answers', () => {
+  const [a, b, c] = parseReviewerText(
+    'In Java, which keyword stops inheritance?, final\n"Name two, please","a, b"\nPrimary colors? | red, blue, yellow'
+  );
+  assert.equal(a.question, 'In Java, which keyword stops inheritance?');
+  assert.equal(a.correctAnswer, 'final');
+  assert.equal(b.correctAnswer, 'a, b');
+  assert.equal(c.correctAnswer, 'red, blue, yellow');
+});
+
+test('imported True/False checks are mixed and match their text', () => {
+  const cards = parseReviewerText('Q one | alpha\nQ two | beta\nQ three | gamma\nQ four | delta');
+  assert.equal(cards.filter((c) => c.tfAnswer).length, 2);
+  for (const c of cards) {
+    assert.equal(c.tfStatement.includes(`"${c.correctAnswer}"`), c.tfAnswer);
+  }
+});
+
+test('hint never shows the whole answer', () => {
+  const [card] = parseReviewerText('Parent keyword? | super');
+  assert.ok(!card.hint.includes('super'));
+});
+
+test('two missed cards do not crowd out the rest of the deck', () => {
+  let deck = structuredClone(PRESET_DECKS.cs_oop.questions);
+  deck = recordQuestionOutcome(deck, 'cs_1', false);
+  deck = recordQuestionOutcome(deck, 'cs_2', false);
+  const recent: string[] = [];
+  for (let n = 0; n < 6; n++) recent.push(pickNextQuestion(deck, recent).id);
+  assert.ok(new Set(recent).size >= 3);
+});

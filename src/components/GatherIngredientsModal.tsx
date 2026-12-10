@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   IngredientId,
   INGREDIENTS,
@@ -67,7 +67,13 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
       const target =
         initialTargetIngredient === 'burnt_scale' ? 'dragon_scale' : initialTargetIngredient;
       setSelectedIng(target);
-      const nextQ = pickNextQuestion(questions);
+      // Closing without answering keeps the same card and time left, so it cannot be skipped
+      const unanswered =
+        shown.current && !answeredState && questions.some((q) => q.id === currentQuestion.id);
+      shown.current = true;
+      if (unanswered) return;
+      const nextQ = pickNextQuestion(questions, recentIds.current);
+      recentIds.current = [...recentIds.current, nextQ.id].slice(-2);
       setCurrentQuestion(nextQ);
       setAnsweredState(null);
       setEliminatedOptions([]);
@@ -75,6 +81,10 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
       setTimeLeft(maxTime);
     }
   }, [isOpen, initialTargetIngredient]);
+
+  const recentIds = useRef<string[]>([]);
+  const shown = useRef(false);
+  const scroller = useRef<HTMLDivElement>(null);
 
   // Countdown timer while question is active
   useEffect(() => {
@@ -130,7 +140,9 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
 
   const handleNextQuestion = () => {
     sound.playClick();
-    const nextQ = pickNextQuestion(questions, currentQuestion.id);
+    const nextQ = pickNextQuestion(questions, recentIds.current);
+    recentIds.current = [...recentIds.current, nextQ.id].slice(-2);
+    scroller.current?.scrollTo({ top: 0 });
     setCurrentQuestion(nextQ);
     setAnsweredState(null);
     setEliminatedOptions([]);
@@ -150,19 +162,19 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="gather-modal-title"
     >
-      <div className="pixel-box relative flex max-h-[92vh] w-full max-w-4xl flex-col bg-[#fdf6e3] text-[#1e1b2e]">
+      <div className="pixel-box relative flex max-h-[94dvh] w-full max-w-4xl flex-col bg-[#fdf6e3] text-[#1e1b2e]">
         {/* Header Bar */}
-        <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#15803d] px-5 py-3 text-white">
+        <div className="flex items-center justify-between border-b-4 border-[#181020] bg-[#15803d] px-3 py-2 text-white sm:px-5 sm:py-3 short:py-1">
           <div>
-            <h2 id="gather-modal-title" className="font-pixel text-lg text-[#fef08a]">
+            <h2 id="gather-modal-title" className="font-pixel text-xs text-[#fef08a] sm:text-lg short:text-xs">
               GREENHOUSE & MONSTER DEN — STUDY TO FORAGE
             </h2>
-            <p className="text-xs text-emerald-100">
+            <p className="hidden text-xs text-emerald-100 sm:block short:hidden">
               Answer flashcards from your real-life reviewer to harvest high-quality potion ingredients!
             </p>
           </div>
@@ -172,15 +184,15 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
               sound.playClick();
               onClose();
             }}
-            className="pixel-btn pixel-box-sm bg-[#ef4444] px-3 py-1 font-pixel text-xs text-white hover:bg-[#dc2626]"
+            className="pixel-btn pixel-box-sm shrink-0 whitespace-nowrap bg-[#ef4444] px-3 py-1 font-pixel text-xs text-white hover:bg-[#dc2626]"
           >
             Back to Shop
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Step A: Choose Which Ingredient to Harvest */}
-          <div>
+        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:gap-5 sm:p-5">
+          {/* Step A: Choose Which Ingredient to Harvest (below the question on small screens) */}
+          <div className="order-2 shrink-0 sm:order-none short:order-2">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="font-pixel text-xs text-[#15803d]">
                 1. SELECT INGREDIENT TO HARVEST:
@@ -206,7 +218,7 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-4 gap-2 sm:gap-3">
               {HARVESTABLE_IDS.map((id) => {
                 const def = INGREDIENTS[id];
                 const isSelected = selectedIng === id;
@@ -218,18 +230,18 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
                       sound.playClick();
                       setSelectedIng(id);
                     }}
-                    className={`pixel-btn pixel-box-sm flex items-center gap-3 p-3 text-left ${
+                    className={`pixel-btn pixel-box-sm flex flex-col items-center gap-1 p-2 text-center md:flex-row md:gap-3 md:p-3 md:text-left ${
                       isSelected
                         ? 'bg-[#dcfce7] ring-2 ring-[#15803d]'
                         : 'bg-white hover:bg-[#f8fafc]'
                     }`}
                   >
-                    <IngredientSprite id={id} className="h-11 w-11 shrink-0" />
+                    <IngredientSprite id={id} className="h-8 w-8 shrink-0 md:h-11 md:w-11" />
                     <div className="min-w-0">
-                      <div className="font-pixel text-xs text-[#1e1b2e] truncate">
+                      <div className="font-pixel text-[10px] leading-tight text-[#1e1b2e] md:text-xs">
                         {def.name}
                       </div>
-                      <div className="text-[11px] text-[#4a3f5c]">{def.zone}</div>
+                      <div className="hidden text-[11px] text-[#4a3f5c] md:block">{def.zone}</div>
                       <div className="font-mono-tabular text-xs font-bold text-[#15803d]">
                         Owned: {inventory[id] || 0}
                       </div>
@@ -241,9 +253,9 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
           </div>
 
           {/* Step B: Flashcard Quiz Arena */}
-          <div className="pixel-box-sm bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#e5dec9] pb-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="pixel-box-sm order-1 shrink-0 bg-white p-3 sm:order-none sm:p-5 short:order-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 border-b-2 border-[#e5dec9] pb-1 sm:gap-2 sm:pb-3">
+              <div className="flex flex-wrap items-center gap-x-2 text-[10px] sm:text-xs">
                 <span className="font-pixel text-[#5b21b6]">
                   FORAGING: {ingDef.name.toUpperCase()} ({ingDef.zone})
                 </span>
@@ -269,14 +281,14 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
             </div>
 
             {/* Question Text */}
-            <div className="my-4">
-              <p className="text-base font-bold leading-snug text-[#1e1b2e] md:text-lg">
+            <div className="my-2 sm:my-4 short:my-1">
+              <p className="text-sm font-bold leading-snug text-[#1e1b2e] sm:text-base md:text-lg">
                 {currentQuestion.question}
               </p>
             </div>
 
             {/* Optional Hint Owl Whisper */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className={`mb-2 flex-wrap items-center justify-between gap-3 sm:mb-4 ${hasHintOwl ? 'flex' : 'hidden sm:flex short:hidden'}`}>
               {hasHintOwl ? (
                 <div className="flex items-center gap-3">
                   <HintOwlSprite className="h-10 w-10" />
@@ -303,7 +315,7 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
             </div>
 
             {/* Answer Choices */}
-            <div className="grid grid-cols-1 gap-2.5">
+            <div className="grid grid-cols-1 gap-2 sm:gap-2.5 short:grid-cols-2">
               {displayOptions.map((option, idx) => {
                 const isEliminated = eliminatedOptions.includes(option);
                 const isCorrectOption = option === currentQuestion.correctAnswer;
@@ -328,7 +340,7 @@ export const GatherIngredientsModal: React.FC<GatherIngredientsModalProps> = ({
                     type="button"
                     disabled={Boolean(answeredState) || isEliminated}
                     onClick={() => handleSelectAnswer(option)}
-                    className={`pixel-btn pixel-box-sm flex items-center gap-3 px-4 py-3 text-left text-sm font-semibold ${btnStyle}`}
+                    className={`pixel-btn pixel-box-sm flex items-center gap-3 px-3 py-1.5 text-left text-xs font-semibold sm:text-sm sm:px-4 sm:py-3 short:py-1 ${btnStyle}`}
                   >
                     <span className="font-pixel text-xs text-[#5b21b6]">
                       {String.fromCharCode(65 + idx)}.
